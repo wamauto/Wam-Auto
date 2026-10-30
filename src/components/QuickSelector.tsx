@@ -47,7 +47,7 @@ export const QuickSelector: React.FC<QuickSelectorProps> = ({ onSelectAndBook })
         <div className="text-right shrink-0">
           <span className="text-xs text-neutral-400 block">Tarif estimé</span>
           <span className="font-display font-extrabold text-2xl text-amber-400 tabular-nums">
-            {selectedService.price}€
+            {selectedService.price > 0 ? `${selectedService.price}€` : 'Sur devis'}
           </span>
         </div>
       </div>
@@ -71,11 +71,11 @@ export const QuickSelector: React.FC<QuickSelectorProps> = ({ onSelectAndBook })
             </select>
           </div>
 
-          {/* Formule de diagnostic */}
+          {/* Formule de diagnostic ou révision */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
               <Wrench className="w-3.5 h-3.5 text-amber-400" />
-              <span>Formule</span>
+              <span>Prestation</span>
             </label>
             <select
               value={serviceId}
@@ -85,6 +85,8 @@ export const QuickSelector: React.FC<QuickSelectorProps> = ({ onSelectAndBook })
               <option value="express">Diagnostic Express — 35€</option>
               <option value="complet">Diagnostic Complet — 50€ (Recommandé)</option>
               <option value="premium">Diagnostic Premium / Pré-achat — 80€</option>
+              <option value="entretien-complet">Entretien Complet (Vidange + Filtres) — 90€</option>
+              <option value="autre">Autre révision / Demande sur mesure (Devis)</option>
             </select>
           </div>
 

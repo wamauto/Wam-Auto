@@ -111,6 +111,51 @@ export const SERVICES_LIST: ServiceTier[] = [
       'Équipements électroniques (vitres, feux, serrures, multimédia)',
       'Bilan d’évaluation global pour négociation du prix d’achat'
     ]
+  },
+  {
+    id: 'entretien-complet',
+    name: 'Formule Entretien Complet',
+    tagline: 'Vidange, tous les filtres, niveaux et diagnostic général à domicile',
+    price: 90,
+    duration: '1h00 à 1h30',
+    popular: false,
+    targetAudience: 'Pour une révision complète périodique effectuée devant chez vous sans perte de temps.',
+    description: 'Vidange moteur, remplacement de tous les filtres (huile, air, habitacle, carburant), contrôle des niveaux, diagnostic électronique et remise à zéro du compteur de révision.',
+    features: [
+      'Vidange complète huile moteur + remplacement filtre à huile',
+      'Remplacement des filtres : air, habitacle (pollen) et carburant',
+      'Contrôle & mise à niveau de l’ensemble des fluides vitaux',
+      'Passage à la valise de diagnostic électronique',
+      'Remise à zéro du témoin d’entretien au tableau de bord',
+      'Inspection visuelle de sécurité (freins, pneus, éclairage)'
+    ],
+    pointsOfControl: [
+      'Niveau et état de l’huile moteur',
+      'Filtre à air & admission',
+      'Filtre habitacle / climatisation',
+      'Filtre à carburant',
+      'Système de freinage (liquide, disques, plaquettes)',
+      'Calculateur & remise à zéro témoin'
+    ]
+  },
+  {
+    id: 'autre',
+    name: 'Autre Prestation / Sur mesure',
+    tagline: 'Révision spécifique, freinage, batterie, bougies ou demande personnalisée',
+    price: 0,
+    duration: 'Sur mesure',
+    popular: false,
+    targetAudience: 'Pour toute demande d’entretien à la carte ou pièce spécifique.',
+    description: 'Plaquettes de frein, purge liquide de frein, bougies, vidange boîte, batterie, codage injecteur ou demande spécifique sur devis.',
+    features: [
+      'Intervention sur mesure selon vos besoins spécifiques',
+      'Devis transparent communiqué avant intervention',
+      'Possibilité de fournir vous-même vos pièces d’usure',
+      'Intervention à domicile 7j/7 dans les Hauts-de-France'
+    ],
+    pointsOfControl: [
+      'Points de contrôle adaptés à la prestation demandée'
+    ]
   }
 ];
 

@@ -20,7 +20,9 @@ import {
   Sparkles,
   ArrowRight,
   ShieldCheck,
-  Lock
+  Lock,
+  Wrench,
+  Info
 } from 'lucide-react';
 
 interface ContactViewProps {
@@ -29,6 +31,8 @@ interface ContactViewProps {
   initialCity?: string;
   initialDate?: string;
   initialTimeSlot?: string;
+  initialMaintenanceItems?: string[];
+  initialCustomRequest?: string;
 }
 
 const normalizeTimeSlot = (slot?: string): string => {
@@ -43,13 +47,15 @@ export const ContactView: React.FC<ContactViewProps> = ({
   initialMotorType = 'thermique',
   initialCity = '',
   initialDate = '',
-  initialTimeSlot = '09:00'
+  initialTimeSlot = '09:00',
+  initialMaintenanceItems = [],
+  initialCustomRequest = ''
 }) => {
   const [formData, setFormData] = useState<ContactFormData>({
     fullName: '',
     phone: '',
     email: '',
-    serviceId: initialServiceId,
+    serviceId: initialMaintenanceItems.length > 0 && initialServiceId === 'complet' ? 'autre' : initialServiceId,
     motorType: initialMotorType,
     vehicleBrandModel: '',
     vehiclePlateOrVin: '',
@@ -59,7 +65,11 @@ export const ContactView: React.FC<ContactViewProps> = ({
     preferredDate: initialDate,
     preferredTimeSlot: normalizeTimeSlot(initialTimeSlot),
     symptoms: '',
-    message: ''
+    customRequest: initialCustomRequest,
+    message: initialCustomRequest 
+      ? `Prestation souhaitée : ${initialCustomRequest}` 
+      : (initialMaintenanceItems.length > 0 ? `Prestations d’entretien sélectionnées : ${initialMaintenanceItems.join(', ')}` : ''),
+    selectedMaintenanceItems: initialMaintenanceItems
   });
 
   const [honeypot, setHoneypot] = useState('');
@@ -271,8 +281,38 @@ export const ContactView: React.FC<ContactViewProps> = ({
 
               <div className="p-4 rounded-xl bg-amber-400/10 border border-amber-400/30 text-xs text-amber-300 max-w-md mx-auto">
                 <p>
-                  ⚡ Le technicien vous contactera par téléphone ou SMS au <span className="font-mono font-bold text-white">{formData.phone}</span> pour valider l'heure exacte.
+                  ⚡ Le technicien WAM Auto vous recontactera par téléphone ou SMS au <span className="font-mono font-bold text-white">{formData.phone}</span> dès demain tout au plus pour vous communiquer le tarif des pièces et valider le rendez-vous.
                 </p>
+              </div>
+
+              {/* 4 Steps parts reminder box */}
+              <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 text-xs text-left space-y-2.5 max-w-md mx-auto">
+                <div className="flex items-center gap-2 font-bold text-white">
+                  <Info className="w-4 h-4 text-amber-400" />
+                  <span>Démarche pour les pièces détachées :</span>
+                </div>
+                <ol className="space-y-1.5 text-neutral-300 text-[11px]">
+                  <li className="flex gap-2">
+                    <span className="text-amber-400 font-bold">1.</span>
+                    <span>Votre demande est bien enregistrée.</span>
+                  </li>
+                  <li className="flex gap-2">
+                    <span className="text-amber-400 font-bold">2.</span>
+                    <span>Le technicien vous rappelle demain tout au plus avec le tarif des pièces.</span>
+                  </li>
+                  <li className="flex gap-2">
+                    <span className="text-amber-400 font-bold">3.</span>
+                    <span>Après accord sur le prix, vous réglez la pièce via un lien de paiement bancaire sécurisé.</span>
+                  </li>
+                  <li className="flex gap-2">
+                    <span className="text-amber-400 font-bold">4.</span>
+                    <span>La pièce arrive : confirmation définitive du rendez-vous (ou nouvelle date si décalage de livraison).</span>
+                  </li>
+                </ol>
+                <div className="pt-2 border-t border-neutral-800 text-[10px] text-emerald-400 font-semibold flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Toute erreur de pièce est intégralement remboursée par WAM Auto.</span>
+                </div>
               </div>
 
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -301,10 +341,12 @@ export const ContactView: React.FC<ContactViewProps> = ({
               className="rounded-3xl border border-neutral-800 bg-neutral-900/70 p-6 sm:p-10 shadow-xl space-y-8"
             >
               {/* FormBold compatibility hidden fields */}
-              <input type="hidden" name="service" value={`${selectedService.name} (${selectedService.price}€)`} />
+              <input type="hidden" name="service" value={`${selectedService.name} (${selectedService.price > 0 ? selectedService.price + '€' : 'Sur devis'})`} />
               <input type="hidden" name="motorType" value={formData.motorType} />
               <input type="hidden" name="preferredDate" value={formData.preferredDate} />
               <input type="hidden" name="preferredTimeSlot" value={formData.preferredTimeSlot} />
+              <input type="hidden" name="customRequest" value={formData.customRequest || ''} />
+              <input type="hidden" name="selectedMaintenanceItems" value={formData.selectedMaintenanceItems?.join(', ') || ''} />
 
               {/* Anti-spam honeypot (invisible to humans) */}
               <div className="hidden" aria-hidden="true" style={{ display: 'none' }}>
@@ -327,12 +369,40 @@ export const ContactView: React.FC<ContactViewProps> = ({
                 </div>
               )}
 
+              {/* Pre-selected maintenance alert if user came from Entretien simulator */}
+              {formData.selectedMaintenanceItems && formData.selectedMaintenanceItems.length > 0 && (
+                <div className="p-4 rounded-2xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs flex items-start justify-between gap-3 shadow-sm">
+                  <div className="space-y-1">
+                    <span className="font-bold flex items-center gap-1.5 uppercase text-[11px] tracking-wider text-amber-400">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Prestations d'entretien sélectionnées ({formData.selectedMaintenanceItems.length})</span>
+                    </span>
+                    <p className="text-neutral-200">
+                      {formData.selectedMaintenanceItems.join(' · ')}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, selectedMaintenanceItems: [] })}
+                    className="text-[11px] text-neutral-400 hover:text-white underline cursor-pointer shrink-0"
+                  >
+                    Réinitialiser
+                  </button>
+                </div>
+              )}
+
               {/* 1. Formule Selection */}
               <div className="space-y-3">
-                <label className="text-xs uppercase font-bold tracking-wider text-neutral-300 block">
-                  1. Choisissez votre formule de diagnostic
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs uppercase font-bold tracking-wider text-neutral-300 block">
+                    1. Choisissez votre prestation (Diagnostic ou Entretien)
+                  </label>
+                  <span className="text-[10px] text-amber-400 font-semibold">
+                    Déplacement offert sur Lille
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {SERVICES_LIST.map((service) => {
                     const isSelected = formData.serviceId === service.id;
                     return (
@@ -341,28 +411,28 @@ export const ContactView: React.FC<ContactViewProps> = ({
                         onClick={() => setFormData({ ...formData, serviceId: service.id })}
                         className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${
                           isSelected
-                            ? 'bg-amber-400/10 border-amber-400 shadow-md shadow-amber-500/10'
+                            ? 'bg-amber-400/10 border-amber-400 shadow-md shadow-amber-500/10 ring-1 ring-amber-400/40'
                             : 'bg-neutral-950/60 border-neutral-800 hover:border-neutral-700'
                         }`}
                       >
                         <div>
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-start justify-between gap-2">
                             <span className="font-display font-bold text-sm text-white">
                               {service.name}
                             </span>
-                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                            <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
                               isSelected ? 'border-amber-400 bg-amber-400' : 'border-neutral-600'
                             }`}>
                               {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-neutral-950" />}
                             </div>
                           </div>
-                          <p className="text-[11px] text-neutral-400 mt-1 line-clamp-2">
+                          <p className="text-[11px] text-neutral-400 mt-1.5 line-clamp-2">
                             {service.tagline}
                           </p>
                         </div>
                         <div className="mt-3 pt-2 border-t border-neutral-800 flex items-center justify-between">
                           <span className="font-display font-extrabold text-base text-amber-400 tabular-nums">
-                            {service.price}€
+                            {service.price > 0 ? `${service.price}€` : 'Sur devis'}
                           </span>
                           <span className="text-[10px] text-neutral-400">
                             {service.duration}
@@ -371,6 +441,32 @@ export const ContactView: React.FC<ContactViewProps> = ({
                       </div>
                     );
                   })}
+                </div>
+
+                {/* If "Autre" or "Entretien" is selected, show an explicit field to detail the request */}
+                {(formData.serviceId === 'autre' || formData.serviceId === 'entretien-complet') && (
+                  <div className="p-4 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-2 mt-2">
+                    <label className="text-xs font-semibold text-neutral-300 flex items-center gap-1.5">
+                      <Wrench className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Précisez les interventions ou pièces souhaitées (Autre prestation)</span>
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Ex: Vidange boîte de vitesses, plaquettes arrières, batterie, révision spécifique..."
+                      value={formData.customRequest || ''}
+                      onChange={(e) => setFormData({ ...formData, customRequest: e.target.value })}
+                      className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-4 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400 transition-colors"
+                    />
+                  </div>
+                )}
+
+                {/* Indication tarif main d'œuvre uniquement */}
+                <div className="p-3.5 rounded-xl bg-neutral-900/80 border border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-neutral-300 mt-2">
+                  <div className="flex items-center gap-2">
+                    <Info className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span><strong>Tarif indiqué :</strong> uniquement la main d'œuvre (hors coût des pièces).</span>
+                  </div>
+                  <span className="text-[11px] font-semibold text-amber-400 shrink-0">Pièces commandées sur devis ou fournies</span>
                 </div>
               </div>
 
@@ -640,6 +736,89 @@ export const ContactView: React.FC<ContactViewProps> = ({
                 </div>
               </div>
 
+              {/* Explication Achat des pièces & Démarche en 4 étapes */}
+              <div className="p-5 sm:p-6 rounded-3xl bg-neutral-950 border border-amber-400/40 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-neutral-800">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-400 flex items-center justify-center shrink-0 border border-amber-400/30">
+                      <Wrench className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h4 className="font-display font-bold text-sm text-white">
+                        Démarche pour l'achat des pièces & Intervention
+                      </h4>
+                      <span className="text-[11px] text-amber-400 font-semibold block">
+                        Rappel : Le tarif indiqué correspond uniquement à la main d'œuvre.
+                      </span>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-neutral-900 border border-neutral-800 text-neutral-300 self-start sm:self-auto">
+                    4 étapes simples
+                  </span>
+                </div>
+
+                <p className="text-xs text-neutral-300 leading-relaxed">
+                  Une fois votre demande envoyée, un technicien WAM Auto vous rappelle pour vous expliquer la démarche à suivre :
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-neutral-900/80 border border-neutral-800 space-y-1.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-white">
+                      <span className="w-6 h-6 rounded-full bg-amber-400 text-neutral-950 text-xs font-black flex items-center justify-center shrink-0">
+                        1
+                      </span>
+                      <span>Le client fait sa demande</span>
+                    </div>
+                    <p className="text-[11px] text-neutral-400 leading-relaxed pl-8">
+                      Vous complétez vos coordonnées et votre véhicule, puis cliquez ci-dessous sur « Envoyer ma demande ».
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-neutral-900/80 border border-neutral-800 space-y-1.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-white">
+                      <span className="w-6 h-6 rounded-full bg-amber-400 text-neutral-950 text-xs font-black flex items-center justify-center shrink-0">
+                        2
+                      </span>
+                      <span>Rappel du technicien</span>
+                    </div>
+                    <p className="text-[11px] text-neutral-400 leading-relaxed pl-8">
+                      Le technicien WAM Auto vous recontacte le lendemain tout au plus avec le tarif exact des pièces.
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-neutral-900/80 border border-neutral-800 space-y-1.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-white">
+                      <span className="w-6 h-6 rounded-full bg-amber-400 text-neutral-950 text-xs font-black flex items-center justify-center shrink-0">
+                        3
+                      </span>
+                      <span>Validation & Lien de paiement</span>
+                    </div>
+                    <p className="text-[11px] text-neutral-400 leading-relaxed pl-8">
+                      Le client est d'accord avec le prix et réalise un lien de paiement bancaire pour payer en premier temps la pièce.
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-neutral-900/80 border border-neutral-800 space-y-1.5">
+                    <div className="flex items-center gap-2 text-xs font-bold text-white">
+                      <span className="w-6 h-6 rounded-full bg-amber-400 text-neutral-950 text-xs font-black flex items-center justify-center shrink-0">
+                        4
+                      </span>
+                      <span>Arrivée de la pièce & RDV</span>
+                    </div>
+                    <p className="text-[11px] text-neutral-400 leading-relaxed pl-8">
+                      La pièce arrive et le technicien prévient le client pour confirmer le rendez-vous (ou trouver une autre date si elle arrive après celle demandée).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-xs text-emerald-300">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="font-bold">
+                    Garantie WAM Auto : Toute erreur de pièce est intégralement remboursée par nos soins.
+                  </span>
+                </div>
+              </div>
+
               {/* Submit CTA */}
               <div className="pt-2 space-y-3">
                 {/* Guarantee Reassurance Notice */}
@@ -659,11 +838,11 @@ export const ContactView: React.FC<ContactViewProps> = ({
                   className="w-full py-4 px-6 rounded-2xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-neutral-950 font-bold text-sm tracking-wide transition-all shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer active:scale-99"
                 >
                   {isSubmitting ? (
-                    <span>Envoi en cours via FormBold...</span>
+                    <span>Envoi en cours...</span>
                   ) : (
                     <>
                       <Send className="w-4 h-4" />
-                      <span>Envoyer ma demande de diagnostic ({selectedService.price}€)</span>
+                      <span>Envoyer ma demande</span>
                     </>
                   )}
                 </button>

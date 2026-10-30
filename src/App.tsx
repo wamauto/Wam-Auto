@@ -10,6 +10,7 @@ import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
 import { AboutView } from './views/AboutView';
 import { ServicesView } from './views/ServicesView';
+import { EntretienView } from './views/EntretienView';
 import { ContactView } from './views/ContactView';
 import { RgpdView } from './views/RgpdView';
 import { CguView } from './views/CguView';
@@ -26,6 +27,8 @@ export default function App() {
   const [selectedCity, setSelectedCity] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>('09:00');
+  const [selectedMaintenanceItems, setSelectedMaintenanceItems] = useState<string[]>([]);
+  const [customRequestNote, setCustomRequestNote] = useState<string>('');
 
   useEffect(() => {
     trackEvent('page_view', { page: currentPage });
@@ -41,6 +44,16 @@ export default function App() {
     if (city) setSelectedCity(city);
   };
 
+  const handleBookMaintenance = (items: string[], note?: string) => {
+    setSelectedMaintenanceItems(items);
+    setCustomRequestNote(note || '');
+    if (items.some(i => i.includes('Formule Entretien Complet'))) {
+      setSelectedServiceId('entretien-complet');
+    } else {
+      setSelectedServiceId('autre');
+    }
+  };
+
   const navigateTo = (page: PageView) => {
     setCurrentPage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -50,8 +63,10 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#070709] text-neutral-100 selection:bg-amber-400 selection:text-neutral-950 font-sans">
       {/* Top Banner Notice */}
       <div className="bg-neutral-900 border-b border-neutral-800 text-[11px] text-neutral-300 py-1.5 px-4 text-center">
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-center gap-2 flex-wrap justify-center">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+          <span className="font-semibold text-amber-300">Nouveau : Diagnostics & Révisions d'Entretien à domicile</span>
+          <span aria-hidden="true" className="text-neutral-600">·</span>
           <span>Intervention <strong>7j/7 du Lundi au Dimanche</strong> dans les <strong>Hauts-de-France</strong></span>
           <span aria-hidden="true" className="text-neutral-600">·</span>
           <span className="text-emerald-400 font-semibold">Déplacement OFFERT sur la Métropole Lilloise</span>
@@ -83,6 +98,13 @@ export default function App() {
           />
         )}
 
+        {currentPage === 'entretien' && (
+          <EntretienView
+            onNavigate={navigateTo}
+            onBookMaintenance={handleBookMaintenance}
+          />
+        )}
+
         {currentPage === 'contact' && (
           <ContactView
             initialServiceId={selectedServiceId}
@@ -90,6 +112,8 @@ export default function App() {
             initialCity={selectedCity}
             initialDate={selectedDate}
             initialTimeSlot={selectedTimeSlot}
+            initialMaintenanceItems={selectedMaintenanceItems}
+            initialCustomRequest={customRequestNote}
           />
         )}
 

@@ -73,7 +73,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onNavigate, onSelect
       {/* 1. Page Header */}
       <section className="text-center max-w-3xl mx-auto space-y-4">
         <span className="text-xs uppercase font-bold tracking-widest text-amber-400 block">
-          Nos Prestations & Tarifs
+          Nos Formules de Diagnostic
         </span>
         <h1 className="font-display font-extrabold text-4xl sm:text-5xl text-white tracking-tight">
           Des formules adaptées à chaque situation
@@ -81,11 +81,40 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onNavigate, onSelect
         <p className="text-base text-neutral-300">
           Du simple voyant moteur au check-up complet avant d'acheter un véhicule d'occasion, WAM Auto vous garantit une intervention rigoureuse, rapide et sans mauvaise surprise financière.
         </p>
+
+        {/* Maintenance / Revision Announcement Banner */}
+        <div className="pt-2">
+          <div className="p-4 rounded-2xl bg-amber-400/10 border border-amber-400/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+            <div className="flex items-center gap-3">
+              <span className="p-2 rounded-xl bg-amber-400/20 text-amber-400 shrink-0 font-bold text-xs uppercase">
+                Nouveau
+              </span>
+              <div>
+                <strong className="text-xs sm:text-sm text-white block">
+                  Besoin également d’une révision, vidange ou plaquettes de frein ?
+                </strong>
+                <span className="text-xs text-neutral-400">
+                  Nous réalisons aussi l'entretien mécanique léger à domicile (dès 30€, pack complet dès 90€).
+                </span>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                onNavigate('entretien');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="py-2 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs shrink-0 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+            >
+              <span>Voir les tarifs révision</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* 2. Detailed Service Cards */}
       <section className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {SERVICES_LIST.map((service) => (
+        {SERVICES_LIST.filter(s => ['express', 'complet', 'premium'].includes(s.id)).map((service) => (
           <div
             key={service.id}
             className={`rounded-3xl p-7 flex flex-col justify-between transition-all duration-300 ${

@@ -15,7 +15,8 @@ import {
   Star,
   Clock,
   Sparkles,
-  Search
+  Search,
+  Wrench
 } from 'lucide-react';
 
 import heroAutomotiveDiagImg from '../assets/images/hero_automotive_diag_1790425202994.jpg';
@@ -92,12 +93,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
               {/* Left Column: Headline and Value Proposition */}
               <div className="lg:col-span-7 space-y-6">
                 <div className="space-y-3">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-400 text-xs font-semibold">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Nouveau : Service Entretien & Révision à Domicile</span>
+                  </div>
                   <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-[1.08] text-balance">
-                    Diagnostic Auto <br />
-                    <span className="text-gold-gradient">à Domicile</span>
+                    Diagnostic &amp; Entretien <br />
+                    <span className="text-gold-gradient">Auto à Domicile</span>
                   </h1>
                   <p className="text-base sm:text-lg text-neutral-300 max-w-xl font-normal leading-relaxed">
-                    Spécialiste du diagnostic électronique automobile pour véhicules <strong className="text-white">thermiques, hybrides et 100% électriques</strong>. Plus besoin d'attendre au garage ni de payer un remorquage : nous intervenons directement chez vous.
+                    Spécialiste du diagnostic électronique et des entretiens courants (<strong className="text-white">révisions, vidanges, filtres, freinage</strong>). Véhicules thermiques, hybrides et électriques. Nous intervenons directement chez vous <strong className="text-amber-400">du lundi au dimanche 7j/7</strong>.
                   </p>
                 </div>
 
@@ -111,12 +116,23 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
                     className="flex items-center gap-2 px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-sm tracking-wide transition-all shadow-lg shadow-amber-500/20 active:scale-98 cursor-pointer"
                   >
                     <CalendarCheck className="w-4 h-4 text-neutral-950" />
-                    <span>Demander un diagnostic</span>
+                    <span>Prendre rendez-vous</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      onNavigate('entretien');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="flex items-center gap-2 px-5 py-3.5 rounded-xl bg-neutral-900/80 hover:bg-neutral-800 text-neutral-100 font-semibold text-sm border border-neutral-700/80 backdrop-blur-sm transition-all cursor-pointer"
+                  >
+                    <Wrench className="w-4 h-4 text-amber-400" />
+                    <span>Tarifs Révisions</span>
                   </button>
 
                   <a
                     href={`tel:${COMPANY_INFO.phone}`}
-                    className="flex items-center gap-2 px-5 py-3.5 rounded-xl bg-neutral-900/80 hover:bg-neutral-800 text-neutral-100 font-semibold text-sm border border-neutral-700/80 backdrop-blur-sm transition-all"
+                    className="flex items-center gap-2 px-4 py-3.5 rounded-xl bg-neutral-900/40 hover:bg-neutral-800/80 text-neutral-300 hover:text-white font-medium text-sm border border-neutral-800 backdrop-blur-sm transition-all"
                   >
                     <Phone className="w-4 h-4 text-amber-400" />
                     <span className="tabular-nums">{COMPANY_INFO.phoneFormatted}</span>
@@ -264,7 +280,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
-          {SERVICES_LIST.map((service) => (
+          {SERVICES_LIST.filter((s) => ['express', 'complet', 'premium'].includes(s.id)).map((service) => (
             <div
               key={service.id}
               className={`rounded-3xl p-7 flex flex-col justify-between transition-all duration-300 ${
@@ -376,9 +392,196 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
             }}
             className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors cursor-pointer"
           >
-            <span>Voir le tableau comparatif complet des 3 formules</span>
+            <span>Voir le tableau comparatif complet des 3 formules de diagnostic</span>
             <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
           </button>
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* 3B. NOUVEAU : ENTRETIEN & RÉVISION AUTOMOBILE À DOMICILE  */}
+      {/* ========================================================= */}
+      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="relative rounded-3xl overflow-hidden border border-amber-400/40 bg-gradient-to-b from-neutral-900 via-neutral-900/95 to-neutral-950 p-6 sm:p-10 lg:p-12 shadow-2xl">
+          {/* Subtle gold glow background */}
+          <div className="absolute top-0 right-0 w-96 h-96 bg-amber-400/5 rounded-full blur-3xl pointer-events-none" />
+
+          {/* Section Header */}
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-neutral-800">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-400 text-xs font-bold tracking-wider uppercase">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>Nouveau Service WAM Auto</span>
+              </div>
+              <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white tracking-tight">
+                Entretiens &amp; Révisions <span className="text-gold-gradient">à Domicile</span>
+              </h2>
+              <p className="text-sm text-neutral-300 leading-relaxed">
+                Pourquoi bloquer votre demi-journée en garage ? Nous réalisons vos opérations d'entretien courant chez vous du <strong className="text-white">lundi au dimanche 7j/7</strong> avec des tarifs transparents et sans intermédiaire.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <button
+                onClick={() => {
+                  onNavigate('entretien');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-all shadow-lg shadow-amber-500/20 cursor-pointer"
+              >
+                <Wrench className="w-4 h-4 text-neutral-950" />
+                <span>Simuler mon devis d'entretien</span>
+                <ArrowRight className="w-4 h-4 text-neutral-950" />
+              </button>
+            </div>
+          </div>
+
+          {/* Featured Highlights Grid */}
+          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 pt-8">
+            {/* Card 1: Formule Entretien Complet */}
+            <div className="rounded-2xl p-6 bg-amber-400/10 border border-amber-400/50 flex flex-col justify-between relative group hover:border-amber-400 transition-all">
+              <div className="absolute top-3 right-3 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-neutral-950">
+                Populaire
+              </div>
+              <div>
+                <span className="text-[11px] font-mono text-amber-400 uppercase tracking-wider block mb-1">
+                  Pack Clé en Main
+                </span>
+                <h3 className="font-display font-bold text-lg text-white">
+                  Entretien Complet
+                </h3>
+                <p className="text-xs text-neutral-300 mt-2 leading-relaxed">
+                  Vidange huile + tous les filtres + contrôle niveaux + diagnostic électronique valise offert + check-up complet.
+                </p>
+              </div>
+              <div className="pt-6 border-t border-amber-400/20 mt-6 flex items-baseline justify-between">
+                <div>
+                  <span className="text-[10px] text-neutral-400 block">Tarif indicatif</span>
+                  <span className="text-xl font-bold text-white tabular-nums">Dès 90 €</span>
+                </div>
+                <span className="text-[11px] font-semibold text-amber-400 group-hover:underline">Détails →</span>
+              </div>
+            </div>
+
+            {/* Card 2: Vidange & Filtres */}
+            <div className="rounded-2xl p-6 bg-neutral-900/80 border border-neutral-800 hover:border-neutral-700 flex flex-col justify-between transition-all">
+              <div>
+                <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider block mb-1">
+                  Moteur & Filtration
+                </span>
+                <h3 className="font-display font-bold text-lg text-white">
+                  Vidange &amp; Filtres
+                </h3>
+                <ul className="text-xs text-neutral-300 mt-3 space-y-1.5">
+                  <li className="flex justify-between">
+                    <span>Vidange (huile + filtre)</span>
+                    <strong className="text-amber-400">30 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>Filtre à air / habitacle</span>
+                    <strong className="text-amber-400">10 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>Filtre à carburant</span>
+                    <strong className="text-amber-400">15 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>RAZ témoin d'entretien</span>
+                    <strong className="text-amber-400">10 € *</strong>
+                  </li>
+                </ul>
+              </div>
+              <div className="pt-4 border-t border-neutral-800 mt-6 flex items-center justify-between text-xs text-neutral-400">
+                <span>Sans concession</span>
+                <span className="text-amber-400 font-semibold">Dès 10 €</span>
+              </div>
+            </div>
+
+            {/* Card 3: Freinage */}
+            <div className="rounded-2xl p-6 bg-neutral-900/80 border border-neutral-800 hover:border-neutral-700 flex flex-col justify-between transition-all">
+              <div>
+                <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider block mb-1">
+                  Sécurité Essieu
+                </span>
+                <h3 className="font-display font-bold text-lg text-white">
+                  Freinage &amp; Purge
+                </h3>
+                <ul className="text-xs text-neutral-300 mt-3 space-y-1.5">
+                  <li className="flex justify-between">
+                    <span>Plaquettes (par essieu)</span>
+                    <strong className="text-amber-400">25 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>Disques + plaquettes</span>
+                    <strong className="text-amber-400">60 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>Purge liquide de frein</span>
+                    <strong className="text-amber-400">25 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>Vidange boîte vitesses</span>
+                    <strong className="text-amber-400">50 € *</strong>
+                  </li>
+                </ul>
+              </div>
+              <div className="pt-4 border-t border-neutral-800 mt-6 flex items-center justify-between text-xs text-neutral-400">
+                <span>Contrôle d'usure</span>
+                <span className="text-amber-400 font-semibold">Dès 25 €</span>
+              </div>
+            </div>
+
+            {/* Card 4: Électrique & Prestations Spécifiques */}
+            <div className="rounded-2xl p-6 bg-neutral-900/80 border border-neutral-800 hover:border-neutral-700 flex flex-col justify-between transition-all">
+              <div>
+                <span className="text-[11px] font-mono text-neutral-400 uppercase tracking-wider block mb-1">
+                  Électrique &amp; Autre
+                </span>
+                <h3 className="font-display font-bold text-lg text-white">
+                  Équipements &amp; Sur Devis
+                </h3>
+                <ul className="text-xs text-neutral-300 mt-3 space-y-1.5">
+                  <li className="flex justify-between">
+                    <span>Batterie (remplacement)</span>
+                    <strong className="text-amber-400">10 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>Bougies allumage (unité)</span>
+                    <strong className="text-amber-400">10 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>Kit accessoires</span>
+                    <strong className="text-amber-400">110 €</strong>
+                  </li>
+                  <li className="flex justify-between">
+                    <span>Distribution / Cas particulier</span>
+                    <strong className="text-amber-400">Sur devis *</strong>
+                  </li>
+                </ul>
+              </div>
+              <div className="pt-4 border-t border-neutral-800 mt-6 flex items-center justify-between text-xs text-neutral-400">
+                <span>Intervention 7j/7</span>
+                <span className="text-amber-400 font-semibold">Dès 5 €</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Bar Info */}
+          <div className="relative z-10 mt-8 pt-6 border-t border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-400">
+            <p>
+              * <strong>Tarifs uniquement la main d'œuvre.</strong> Commande de pièces facilitée via un lien de paiement sécurisé avec rappel du technicien le lendemain tout au plus (toute erreur de pièce remboursée à 100%).
+            </p>
+            <button
+              onClick={() => {
+                onNavigate('entretien');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-amber-400 hover:text-amber-300 font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <span>Consulter l'ensemble de la grille tarifaire</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </section>
 

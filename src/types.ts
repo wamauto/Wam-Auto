@@ -1,6 +1,6 @@
-export type PageView = 'home' | 'about' | 'services' | 'contact' | 'cgu' | 'rgpd' | '404';
+export type PageView = 'home' | 'about' | 'services' | 'entretien' | 'contact' | 'cgu' | 'rgpd' | '404';
 
-export type ServiceTierId = 'express' | 'complet' | 'premium';
+export type ServiceTierId = 'express' | 'complet' | 'premium' | 'entretien-complet' | 'autre';
 
 export type MotorType = 'all' | 'thermique' | 'hybride' | 'electrique';
 
@@ -17,6 +17,26 @@ export interface ServiceTier {
   pointsOfControl: string[];
 }
 
+export type MaintenanceCategory = 
+  | 'electronique' 
+  | 'vidange_filtres' 
+  | 'freinage' 
+  | 'electrique' 
+  | 'moteur' 
+  | 'autre';
+
+export interface MaintenanceServiceItem {
+  id: string;
+  name: string;
+  price: number | 'devis';
+  unit?: string;
+  hasAsterisk?: boolean;
+  category: MaintenanceCategory;
+  categoryLabel: string;
+  description?: string;
+  badge?: string;
+}
+
 export interface ContactFormData {
   fullName: string;
   phone: string;
@@ -31,5 +51,7 @@ export interface ContactFormData {
   preferredDate: string;
   preferredTimeSlot: string;
   symptoms: string;
+  customRequest?: string;
   message?: string;
+  selectedMaintenanceItems?: string[];
 }

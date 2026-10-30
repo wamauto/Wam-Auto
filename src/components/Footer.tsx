@@ -52,7 +52,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   onClick={() => { onNavigate('services'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                   className="hover:text-amber-400 transition-colors text-left"
                 >
-                  Formules & Tarifs
+                  Diagnostics Électroniques
+                </button>
+              </li>
+              <li>
+                <button 
+                  onClick={() => { onNavigate('entretien'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  className="hover:text-amber-400 transition-colors text-left text-amber-400/90 font-medium flex items-center gap-1.5"
+                >
+                  <span>Entretien & Révision</span>
+                  <span className="text-[9px] bg-amber-400 text-neutral-950 font-bold px-1 rounded">Nouveau</span>
                 </button>
               </li>
               <li>
@@ -95,7 +104,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <h4 className="text-xs uppercase tracking-wider font-bold text-neutral-200">
               Formules Claires
             </h4>
-            <ul className="space-y-2.5 text-sm">
+            <ul className="space-y-2 text-sm">
               <li className="flex items-center justify-between pr-4">
                 <span>Diagnostic Express</span>
                 <span className="font-mono font-semibold text-amber-400">35€</span>
@@ -107,6 +116,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <li className="flex items-center justify-between pr-4">
                 <span>Diagnostic Premium</span>
                 <span className="font-mono font-semibold text-amber-400">80€</span>
+              </li>
+              <li className="flex items-center justify-between pr-4 border-t border-neutral-800/80 pt-2 text-amber-300">
+                <span>Entretien Complet</span>
+                <span className="font-mono font-semibold text-amber-400">dès 90€</span>
+              </li>
+              <li className="flex items-center justify-between pr-4 text-xs text-neutral-400">
+                <span>Vidange huile + filtre</span>
+                <span className="font-mono font-semibold text-neutral-300">30€</span>
               </li>
               <li className="pt-2 text-xs text-neutral-300">
                 <span className="text-emerald-400 font-medium">Déplacement offert</span> sur la métropole lilloise

@@ -12,11 +12,12 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navLinks: { id: PageView; label: string }[] = [
+  const navLinks: { id: PageView; label: string; badge?: string }[] = [
     { id: 'home', label: 'Accueil' },
+    { id: 'services', label: 'Diagnostics' },
+    { id: 'entretien', label: 'Entretien & Révision', badge: 'Nouveau' },
     { id: 'about', label: 'À propos' },
-    { id: 'services', label: 'Services' },
-    { id: 'contact', label: 'Contact' },
+    { id: 'contact', label: 'Contact & Devis' },
   ];
 
   const handleNavClick = (page: PageView) => {
@@ -37,18 +38,23 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
         </div>
 
         {/* Zone 2: Navigation Links (Text with clean hover) */}
-        <nav className="hidden md:flex items-center gap-8 text-sm font-medium tracking-normal text-neutral-300">
+        <nav className="hidden lg:flex items-center gap-7 text-sm font-medium tracking-normal text-neutral-300">
           {navLinks.map((link) => (
             <button
               key={link.id}
               onClick={() => handleNavClick(link.id)}
-              className={`relative py-1 transition-colors hover:text-white cursor-pointer ${
+              className={`relative py-1 flex items-center gap-1.5 transition-colors hover:text-white cursor-pointer ${
                 currentPage === link.id
                   ? 'text-amber-400 font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-amber-400'
                   : 'text-neutral-300'
               }`}
             >
-              {link.label}
+              <span>{link.label}</span>
+              {link.badge && (
+                <span className="px-1.5 py-0.5 text-[9px] font-black rounded-md bg-amber-400 text-neutral-950 uppercase tracking-tight shadow-sm">
+                  {link.badge}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -99,13 +105,18 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               <button
                 key={link.id}
                 onClick={() => handleNavClick(link.id)}
-                className={`text-left py-2.5 px-3 rounded-lg text-sm font-medium transition-colors ${
+                className={`text-left py-2.5 px-3 rounded-lg text-sm font-medium transition-colors flex items-center justify-between ${
                   currentPage === link.id
                     ? 'bg-amber-400/10 text-amber-400 font-semibold'
                     : 'text-neutral-300 hover:bg-neutral-900 hover:text-white'
                 }`}
               >
-                {link.label}
+                <span>{link.label}</span>
+                {link.badge && (
+                  <span className="px-2 py-0.5 text-[9px] font-black rounded bg-amber-400 text-neutral-950 uppercase tracking-tight">
+                    {link.badge}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -123,7 +134,7 @@ export const Header: React.FC<HeaderProps> = ({ currentPage, onNavigate }) => {
               className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-amber-400 hover:bg-amber-300 text-xs font-bold text-neutral-950"
             >
               <CalendarCheck className="w-4 h-4" />
-              <span>Demander un diagnostic</span>
+              <span>Prendre RDV (Diagnostic ou Révision)</span>
             </button>
           </div>
         </div>
