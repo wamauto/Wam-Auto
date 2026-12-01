@@ -94,18 +94,18 @@ export const EntretienView: React.FC<EntretienViewProps> = ({
       <section className="text-center max-w-4xl mx-auto space-y-5">
         <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-400 text-xs font-bold tracking-wide uppercase">
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Nouveau service disponible à domicile</span>
+          <span>Toute mécanique &amp; entretien à domicile</span>
         </div>
 
         <h1 className="font-display font-extrabold text-3xl sm:text-5xl lg:text-6xl text-white tracking-tight">
-          Entretien & Révision Automobile <br className="hidden sm:inline" />
+          Toute Mécanique &amp; Révision <br className="hidden sm:inline" />
           <span className="text-gold-gradient">Directement Chez Vous</span>
         </h1>
 
         <p className="text-neutral-300 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
           Plus besoin de bloquer votre demi-journée en concession ou au garage. 
-          WAM Auto réalise vos <strong>vidanges, filtres, plaquettes de frein, bougies, courroies et révisions complètes</strong> 
-          à votre domicile ou sur votre lieu de travail dans la Métropole Lilloise et les Hauts-de-France.
+          WAM Auto réalise <strong>toute mécanique à domicile</strong> : <strong>vidanges, filtres, plaquettes et disques de frein, bougies, courroies, distribution, embrayage, amortisseurs, alternateur et révisions complètes</strong> 
+          sur votre lieu de stationnement dans la Métropole Lilloise et les Hauts-de-France.
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

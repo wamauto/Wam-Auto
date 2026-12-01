@@ -2,7 +2,7 @@ import { ServiceTier } from '../types';
 
 export const COMPANY_INFO = {
   name: 'WAM Auto',
-  subtitle: 'Diagnostic Automobile Électronique à Domicile',
+  subtitle: 'Toute Mécanique, Entretien & Diagnostic Automobile à Domicile',
   phone: '+33 7 82 99 35 91',
   phoneFormatted: '07 82 99 35 91',
   email: 'wamauto59@gmail.com',
@@ -140,21 +140,21 @@ export const SERVICES_LIST: ServiceTier[] = [
   },
   {
     id: 'autre',
-    name: 'Autre Prestation / Sur mesure',
-    tagline: 'Révision spécifique, freinage, batterie, bougies ou demande personnalisée',
+    name: 'Toute Mécanique à Domicile / Sur mesure',
+    tagline: 'Distribution, embrayage, freinage, alternateur, révision spécifique ou devis',
     price: 0,
     duration: 'Sur mesure',
     popular: false,
-    targetAudience: 'Pour toute demande d’entretien à la carte ou pièce spécifique.',
-    description: 'Plaquettes de frein, purge liquide de frein, bougies, vidange boîte, batterie, codage injecteur ou demande spécifique sur devis.',
+    targetAudience: 'Pour toute réparation mécanique à domicile ou prestation à la carte.',
+    description: 'Toute mécanique à domicile : kit de distribution, embrayage, freinage, purge liquide de frein, bougies, vidange boîte, alternateur, démarreur, batterie ou demande sur devis.',
     features: [
-      'Intervention sur mesure selon vos besoins spécifiques',
-      'Devis transparent communiqué avant intervention',
-      'Possibilité de fournir vous-même vos pièces d’usure',
+      'Toute mécanique automobile réalisée directement chez vous',
+      'Devis transparent main d’œuvre communiqué avant intervention',
+      'Commande de pièces facilitée ou pièces fournies par vos soins',
       'Intervention à domicile 7j/7 dans les Hauts-de-France'
     ],
     pointsOfControl: [
-      'Points de contrôle adaptés à la prestation demandée'
+      'Points de contrôle adaptés à l’intervention mécanique demandée'
     ]
   }
 ];

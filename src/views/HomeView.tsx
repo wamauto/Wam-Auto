@@ -16,20 +16,32 @@ import {
   Clock,
   Sparkles,
   Search,
-  Wrench
+  Wrench,
+  ShoppingBag,
+  Gift,
+  Snowflake,
+  Truck,
+  TreePine
 } from 'lucide-react';
+import { FestiveCornerOrnament, FestiveGarlandBar } from '../components/FestiveDecor';
 
 import heroAutomotiveDiagImg from '../assets/images/hero_automotive_diag_1790425202994.jpg';
 import valiseDiagnosticToolImg from '../assets/images/valise_diagnostic_tool_1790432794389.jpg';
 import electricVehicleOnlyImg from '../assets/images/electric_vehicle_only_1790432165771.jpg';
 import carCheckHeadlessImg from '../assets/images/car_check_headless_1790433537919.jpg';
+import outillageHeroImg from '../assets/images/outillage_hero_workshop_1795806868778.jpg';
 
 interface HomeViewProps {
   onNavigate: (page: PageView) => void;
   onSelectService: (serviceId: ServiceTierId, motorType?: 'thermique' | 'hybride' | 'electrique', city?: string) => void;
+  onOpenChristmasOffers?: () => void;
 }
 
-export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService }) => {
+export const HomeView: React.FC<HomeViewProps> = ({
+  onNavigate,
+  onSelectService,
+  onOpenChristmasOffers,
+}) => {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   const handleQuickSelect = (selection: {
@@ -72,16 +84,20 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
               <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/90 via-neutral-950/60 to-transparent" />
             </div>
 
+            {/* Festive Christmas Hero Decorations */}
+            <FestiveGarlandBar className="relative z-10 opacity-90" />
+            <FestiveCornerOrnament className="absolute top-0 right-0 w-44 h-28 z-10 opacity-85" />
+
             {/* Top Bar pill inside hero */}
-            <div className="relative z-10 p-6 sm:p-10 flex flex-wrap items-center justify-between gap-4">
+            <div className="relative z-10 px-6 sm:px-10 pt-4 pb-2 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-2 text-xs font-semibold text-neutral-300">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Intervention à domicile & sur lieu de travail</span>
+                <TreePine className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Édition Noël · Intervention à domicile &amp; sur lieu de travail</span>
                 <span aria-hidden="true" className="text-neutral-600">·</span>
                 <span className="text-amber-400 font-bold">Hauts-de-France (Nord 59)</span>
               </div>
 
-              <div className="hidden sm:flex items-center gap-3 text-xs text-neutral-300">
+              <div className="hidden sm:flex items-center gap-3 text-xs text-neutral-300 pr-24">
                 <span className="text-emerald-400 font-medium">Déplacement 0€ Métropole Lilloise</span>
                 <span aria-hidden="true" className="text-neutral-600">·</span>
                 <span>Dès 35€</span>
@@ -93,27 +109,26 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
               {/* Left Column: Headline and Value Proposition */}
               <div className="lg:col-span-7 space-y-6">
                 <div className="space-y-3">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-400 text-xs font-semibold">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Nouveau : Service Entretien & Révision à Domicile</span>
-                  </div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-amber-400 block">
+                    Toute mécanique à domicile · Diagnostic · Outillage Tous Domaines
+                  </span>
                   <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl text-white tracking-tight leading-[1.08] text-balance">
-                    Diagnostic &amp; Entretien <br />
+                    Toute Mécanique &amp; Diagnostic <br />
                     <span className="text-gold-gradient">Auto à Domicile</span>
                   </h1>
                   <p className="text-base sm:text-lg text-neutral-300 max-w-xl font-normal leading-relaxed">
-                    Spécialiste du diagnostic électronique et des entretiens courants (<strong className="text-white">révisions, vidanges, filtres, freinage</strong>). Véhicules thermiques, hybrides et électriques. Nous intervenons directement chez vous <strong className="text-amber-400">du lundi au dimanche 7j/7</strong>.
+                    Diagnostic électronique avancé, révisions, freinage, distribution, embrayage : nous assurons <strong className="text-white">toute mécanique à domicile</strong> (thermiques, hybrides et électriques) <strong className="text-amber-400">du lundi au dimanche 7j/7</strong>, ainsi que la <strong className="text-white">vente d’outillage tous domaines</strong>.
                   </p>
                 </div>
 
                 {/* Direct Actions & Proof Metrics */}
-                <div className="flex flex-wrap items-center gap-4 pt-2">
+                <div className="flex flex-wrap items-center gap-3 pt-2">
                   <button
                     onClick={() => {
                       onNavigate('contact');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="flex items-center gap-2 px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-sm tracking-wide transition-all shadow-lg shadow-amber-500/20 active:scale-98 cursor-pointer"
+                    className="flex items-center gap-2 px-5 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-sm tracking-wide transition-all shadow-lg shadow-amber-500/20 active:scale-98 cursor-pointer whitespace-nowrap"
                   >
                     <CalendarCheck className="w-4 h-4 text-neutral-950" />
                     <span>Prendre rendez-vous</span>
@@ -124,15 +139,30 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
                       onNavigate('entretien');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="flex items-center gap-2 px-5 py-3.5 rounded-xl bg-neutral-900/80 hover:bg-neutral-800 text-neutral-100 font-semibold text-sm border border-neutral-700/80 backdrop-blur-sm transition-all cursor-pointer"
+                    className="flex items-center gap-2 px-4 py-3.5 rounded-xl bg-neutral-900/80 hover:bg-neutral-800 text-neutral-100 font-semibold text-sm border border-neutral-700/80 backdrop-blur-sm transition-all cursor-pointer whitespace-nowrap"
                   >
                     <Wrench className="w-4 h-4 text-amber-400" />
-                    <span>Tarifs Révisions</span>
+                    <span>Mécanique &amp; Tarifs</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      if (onOpenChristmasOffers) {
+                        onOpenChristmasOffers();
+                      } else {
+                        onNavigate('outillage');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }
+                    }}
+                    className="flex items-center gap-2 px-4 py-3.5 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 text-amber-300 font-semibold text-sm border border-amber-400/45 hover:border-amber-400 backdrop-blur-sm transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <Gift className="w-4 h-4 text-amber-400" />
+                    <span>Offres de Noël &amp; Outillage</span>
                   </button>
 
                   <a
                     href={`tel:${COMPANY_INFO.phone}`}
-                    className="flex items-center gap-2 px-4 py-3.5 rounded-xl bg-neutral-900/40 hover:bg-neutral-800/80 text-neutral-300 hover:text-white font-medium text-sm border border-neutral-800 backdrop-blur-sm transition-all"
+                    className="flex items-center gap-2 px-4 py-3.5 rounded-xl bg-neutral-900/40 hover:bg-neutral-800/80 text-neutral-300 hover:text-white font-medium text-sm border border-neutral-800 backdrop-blur-sm transition-all whitespace-nowrap"
                   >
                     <Phone className="w-4 h-4 text-amber-400" />
                     <span className="tabular-nums">{COMPANY_INFO.phoneFormatted}</span>
@@ -409,15 +439,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
           {/* Section Header */}
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-10 border-b border-neutral-800">
             <div className="space-y-3 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-400 text-xs font-bold tracking-wider uppercase">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>Nouveau Service WAM Auto</span>
-              </div>
+              <span className="text-xs font-bold tracking-wider uppercase text-amber-400 block">
+                Service Mobile Complet · WAM Auto
+              </span>
               <h2 className="font-display font-extrabold text-3xl sm:text-4xl text-white tracking-tight">
-                Entretiens &amp; Révisions <span className="text-gold-gradient">à Domicile</span>
+                Toute Mécanique &amp; Révisions <span className="text-gold-gradient">à Domicile</span>
               </h2>
               <p className="text-sm text-neutral-300 leading-relaxed">
-                Pourquoi bloquer votre demi-journée en garage ? Nous réalisons vos opérations d'entretien courant chez vous du <strong className="text-white">lundi au dimanche 7j/7</strong> avec des tarifs transparents et sans intermédiaire.
+                Pourquoi bloquer votre voiture au garage ? Nous réalisons <strong className="text-white">toute mécanique à domicile</strong> du <strong className="text-white">lundi au dimanche 7j/7</strong> : vidanges, freinage, distribution, embrayage, suspension, démarreur, alternateur et révisions complètes avec des tarifs transparents.
               </p>
             </div>
 
@@ -581,6 +610,106 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSelectService 
               <span>Consulter l'ensemble de la grille tarifaire</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* ========================================================= */}
+      {/* 3C. OPÉRATION NOËL & VENTE D'OUTILLAGE TOUS DOMAINES      */}
+      {/* ========================================================= */}
+      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <div className="relative rounded-3xl overflow-hidden border border-amber-400/50 bg-gradient-to-br from-[#160b0e] via-[#0e1411] to-neutral-950 grid grid-cols-1 lg:grid-cols-12 items-stretch shadow-2xl">
+          <FestiveGarlandBar className="absolute top-0 left-0 right-0 z-20" />
+          <FestiveCornerOrnament className="absolute top-0 right-0 w-48 h-32 opacity-95 z-10" />
+
+          <div className="lg:col-span-5 relative min-h-[280px] lg:min-h-[430px]">
+            <img
+              src={outillageHeroImg}
+              alt="Opération Noël et boutique d'outillage professionnel WAM Auto"
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover object-center brightness-90"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-neutral-950/85 via-neutral-950/25 to-transparent" />
+            <div className="absolute bottom-5 left-5 right-5 p-4 rounded-2xl bg-neutral-950/90 backdrop-blur-md border border-emerald-500/40">
+              <div className="flex items-center gap-2.5 text-xs font-bold text-emerald-400">
+                <Truck className="w-4 h-4 shrink-0" />
+                <span>Point Relais Mondial Relay OFFERT dès 150 €* d’achat</span>
+              </div>
+              <p className="text-[11px] text-neutral-300 mt-1">
+                Commandez avant le <strong className="text-white">18 déc.</strong> en Point Relais · jusqu’au <strong className="text-white">23 déc.</strong> sur la MEL (livraison 0 €).
+              </p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 p-7 sm:p-10 lg:p-12 flex flex-col justify-between space-y-6 relative z-10">
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
+                <TreePine className="w-4 h-4 text-emerald-400 shrink-0" />
+                <Snowflake className="w-3.5 h-3.5 shrink-0" />
+                <span>Décor &amp; Offres Spéciales Noël · Du 1er au 31 décembre</span>
+              </div>
+              <h2 className="font-display font-extrabold text-2xl sm:text-4xl text-white tracking-tight text-balance">
+                Offrez la Qualité Pro : <span className="text-gold-gradient">Opération Noël WAM Auto</span>
+              </h2>
+              <p className="text-sm text-neutral-300 leading-relaxed max-w-2xl">
+                Équipez vos proches ou votre atelier parmi <strong className="text-white">311 références</strong> de mécanique, électroportatif, éclairage, rangement et chauffage — avec <strong className="text-emerald-400">livraison Point Relais offerte dès 150 €*</strong> et <strong className="text-amber-300">10 Packs de Noël</strong> jusqu’à <strong className="text-white">69 € d’économie</strong>.
+              </p>
+            </div>
+
+            {/* Structured Offer Grid (no clutter pills) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-2xl bg-neutral-950/85 border border-red-500/25 space-y-1">
+                <span className="text-[11px] font-mono uppercase text-red-400 block">10 Packs Noël</span>
+                <strong className="text-sm font-bold text-white block tabular-nums">Jusqu’à -69 €</strong>
+                <span className="text-[11px] text-neutral-400 block">Et -5 % dès 300 € d’achat</span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-neutral-950/85 border border-emerald-500/35 space-y-1">
+                <span className="text-[11px] font-mono uppercase text-emerald-400 block">Point Relais</span>
+                <strong className="text-sm font-bold text-white block tabular-nums">OFFERT dès 150 €*</strong>
+                <span className="text-[11px] text-neutral-400 block">Colis ≤ 30 kg · MEL toujours 0 €</span>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-neutral-950/85 border border-amber-400/25 space-y-1">
+                <span className="text-[11px] font-mono uppercase text-amber-400 block">Cartes virtuelles</span>
+                <strong className="text-sm font-bold text-white block tabular-nums">25 € · 50 € · 100 €</strong>
+                <span className="text-[11px] text-neutral-400 block">Cartes cadeaux virtuelles (e-mail)</span>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => {
+                    if (onOpenChristmasOffers) {
+                      onOpenChristmasOffers();
+                    } else {
+                      onNavigate('outillage');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-colors shadow-lg shadow-amber-500/20 cursor-pointer whitespace-nowrap"
+                >
+                  <Gift className="w-4 h-4" />
+                  <span>Découvrir les Offres de Noël</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+
+                <button
+                  onClick={() => {
+                    onNavigate('outillage');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 text-neutral-200 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <ShoppingBag className="w-4 h-4 text-amber-400" />
+                  <span>Tout le catalogue (311 outils)</span>
+                </button>
+              </div>
+              <p className="text-[11px] text-neutral-400">
+                * Livraison Point Relais Mondial Relay offerte dès 150 € sur les colis jusqu’à 30 kg emballés (hors matériel lourd expédié sur palette).
+              </p>
+            </div>
           </div>
         </div>
       </section>

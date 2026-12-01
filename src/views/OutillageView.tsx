@@ -1,0 +1,2677 @@
+import React, { useState, useMemo, useRef, useEffect } from 'react';
+import { PageView, ToolProduct, ToolCartItem, ToolDeliveryMode } from '../types';
+import { TOOLS_CATALOG, TOOL_DOMAINS } from '../data/toolsData';
+import { COMPANY_INFO } from '../data/servicesData';
+import { trackEvent } from '../utils/analytics';
+import { checkMelLocation } from '../utils/melValidation';
+import {
+  FREE_RELAY_THRESHOLD_EUR,
+  CHRISTMAS_DISCOUNT_THRESHOLD_EUR,
+  PALLET_SHIPPING_NOTE,
+  calculateCartShipping,
+  calculateShippingFromProductWeight,
+  formatWeightKg,
+} from '../utils/shippingCalculator';
+import outillageHeroImg from '../assets/images/outillage_hero_workshop_1795806868778.jpg';
+import {
+  Search,
+  SlidersHorizontal,
+  X,
+  ShoppingBag,
+  ShoppingCart,
+  Plus,
+  Minus,
+  Trash2,
+  Check,
+  CheckCircle2,
+  Wrench,
+  Cpu,
+  Gauge,
+  Disc,
+  BatteryCharging,
+  ShieldCheck,
+  Truck,
+  Phone,
+  MessageSquare,
+  RotateCcw,
+  Send,
+  AlertCircle,
+  Eye,
+  FileText,
+  ExternalLink,
+  Package,
+  ClipboardList,
+  Gift,
+  Snowflake,
+  ArrowRight,
+  Tag,
+  TreePine,
+} from 'lucide-react';
+import { FestiveCornerOrnament, FestiveGarlandBar } from '../components/FestiveDecor';
+import { ToolPacksSection } from '../components/outillage/ToolPacksSection';
+import { ToolSavSection } from '../components/outillage/ToolSavSection';
+import { SpecificToolRequestSection } from '../components/outillage/SpecificToolRequestSection';
+
+interface OutillageViewProps {
+  onNavigate: (page: PageView) => void;
+  cart?: ToolCartItem[];
+  setCart?: React.Dispatch<React.SetStateAction<ToolCartItem[]>>;
+  cartOpen?: boolean;
+  setCartOpen?: React.Dispatch<React.SetStateAction<boolean>>;
+  initialScrollTarget?: string | null;
+  onClearScrollTarget?: () => void;
+}
+
+type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'name-asc';
+
+const formatEuro = (value: number): string => {
+  const rounded = Math.round(value * 100) / 100;
+  return `${rounded.toLocaleString('fr-FR', {
+    minimumFractionDigits: Number.isInteger(rounded) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })} €`;
+};
+
+const normalizeSearchText = (value: string): string =>
+  value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+const buildProductSearchHaystack = (item: ToolProduct): string => {
+  const moduleTexts = (item.moduleDetails || []).flatMap((m) => [m.title, ...m.items]);
+  const variantTexts = (item.variants || []).flatMap((v) => [
+    v.sku,
+    v.versionLabel,
+    v.topLabel || '',
+    v.summary || '',
+    ...(v.moduleDetails || []).flatMap((m) => [m.title, ...m.items]),
+  ]);
+
+  return normalizeSearchText(
+    [
+      item.name,
+      item.brand,
+      item.productType,
+      item.domain,
+      item.sku,
+      item.shortDesc,
+      item.longDesc || '',
+      item.compatibility || '',
+      item.warranty || '',
+      ...item.specs,
+      ...moduleTexts,
+      ...variantTexts,
+    ].join(' ')
+  );
+};
+
+export const OutillageView: React.FC<OutillageViewProps> = ({
+  onNavigate,
+  cart: externalCart,
+  setCart: setExternalCart,
+  cartOpen: externalCartOpen,
+  setCartOpen: setExternalCartOpen,
+  initialScrollTarget,
+  onClearScrollTarget,
+}) => {
+  // Search & Multi-Filters State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDomain, setSelectedDomain] = useState<string>('all');
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+  const [selectedProductTypes, setSelectedProductTypes] = useState<string[]>([]);
+  const [priceRange, setPriceRange] = useState<
+    'all' | 'under-30' | 'under-60' | '50-150' | 'over-150' | 'free-relay-150'
+  >('all');
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [onlyPacks, setOnlyPacks] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>('featured');
+  const [visibleCount, setVisibleCount] = useState<number>(24);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [heroSearchOpen, setHeroSearchOpen] = useState(false);
+  const [prefillRequestTool, setPrefillRequestTool] = useState<string | null>(null);
+  const heroSearchRef = useRef<HTMLFormElement | null>(null);
+
+  useEffect(() => {
+    if (!initialScrollTarget) return;
+    const timer = window.setTimeout(() => {
+      const targetEl = document.getElementById(initialScrollTarget);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      onClearScrollTarget?.();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [initialScrollTarget, onClearScrollTarget]);
+
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [
+    searchQuery,
+    selectedDomain,
+    selectedBrands,
+    selectedProductTypes,
+    priceRange,
+    onlyInStock,
+    onlyPacks,
+    sortBy,
+  ]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (heroSearchRef.current && !heroSearchRef.current.contains(event.target as Node)) {
+        setHeroSearchOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setHeroSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, []);
+
+  // Image error fallback tracking
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+
+  // Product Detail Modal & Cart Drawer State (uses shared state from App when provided)
+  const [activeProduct, setActiveProduct] = useState<ToolProduct | null>(null);
+  const [activeModalImageIdx, setActiveModalImageIdx] = useState(0);
+  const [modalQty, setModalQty] = useState(1);
+  const [selectedVersionId, setSelectedVersionId] = useState<string>('seul');
+  const [selectedTopId, setSelectedTopId] = useState<string>('bois-25');
+  const [internalCart, setInternalCart] = useState<ToolCartItem[]>([]);
+  const [internalCartOpen, setInternalCartOpen] = useState(false);
+  const cart = externalCart ?? internalCart;
+  const setCart = setExternalCart ?? setInternalCart;
+  const cartOpen = externalCartOpen ?? internalCartOpen;
+  const setCartOpen = setExternalCartOpen ?? setInternalCartOpen;
+
+  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+
+  // Order submission state inside Cart Drawer
+  const [deliveryMode, setDeliveryMode] = useState<ToolDeliveryMode>('relay');
+  const [orderForm, setOrderForm] = useState({
+    fullName: '',
+    phone: '',
+    email: '',
+    city: '',
+    notes: '',
+  });
+  const [isOrdering, setIsOrdering] = useState(false);
+  const [orderSubmitted, setOrderSubmitted] = useState(false);
+  const [orderError, setOrderError] = useState('');
+
+  // Dynamic facets computed from TOOLS_CATALOG
+  const availableBrands = useMemo(() => {
+    const counts: Record<string, number> = {};
+    TOOLS_CATALOG.forEach((item) => {
+      counts[item.brand] = (counts[item.brand] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort(([a], [b]) => a.localeCompare(b, 'fr'))
+      .map(([name, count]) => ({ name, count }));
+  }, []);
+
+  const availableProductTypes = useMemo(() => {
+    const counts: Record<string, number> = {};
+    TOOLS_CATALOG.forEach((item) => {
+      counts[item.productType] = (counts[item.productType] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .sort(([a], [b]) => a.localeCompare(b, 'fr'))
+      .map(([name, count]) => ({ name, count }));
+  }, []);
+
+  const activeDomainsInCatalog = useMemo(() => {
+    const counts: Record<string, number> = {};
+    TOOLS_CATALOG.forEach((item) => {
+      counts[item.domain] = (counts[item.domain] || 0) + 1;
+    });
+    const ordered = TOOL_DOMAINS.map((domain) => ({
+      name: domain,
+      count: counts[domain] || 0,
+    })).filter((d) => d.count > 0);
+    const extras = Object.entries(counts)
+      .filter(([domain]) => !TOOL_DOMAINS.includes(domain))
+      .map(([name, count]) => ({ name, count }));
+    return [...ordered, ...extras];
+  }, []);
+
+  const isPackProduct = (item: ToolProduct) =>
+    Boolean(
+      item.isPack ||
+        item.productType.toLowerCase().includes('pack') ||
+        item.productType.toLowerCase().includes('lot')
+    );
+
+  const packProducts = useMemo(() => TOOLS_CATALOG.filter(isPackProduct), []);
+
+  const indexedCatalog = useMemo(
+    () =>
+      TOOLS_CATALOG.map((item) => ({
+        item,
+        haystack: buildProductSearchHaystack(item),
+      })),
+    []
+  );
+
+  // Instant matches across full catalog (used by Hero search dropdown)
+  const globalSearchResults = useMemo(() => {
+    const tokens = normalizeSearchText(searchQuery).trim().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return [];
+    return indexedCatalog
+      .filter(({ haystack }) => tokens.every((token) => haystack.includes(token)))
+      .map(({ item }) => item);
+  }, [indexedCatalog, searchQuery]);
+
+  // Filtered & sorted catalog
+  const filteredProducts = useMemo(() => {
+    const tokens = normalizeSearchText(searchQuery).trim().split(/\s+/).filter(Boolean);
+
+    const filtered = indexedCatalog
+      .filter(({ item, haystack }) => {
+        if (onlyPacks && !isPackProduct(item)) return false;
+        if (selectedDomain !== 'all' && item.domain !== selectedDomain) return false;
+        if (selectedBrands.length > 0 && !selectedBrands.includes(item.brand)) return false;
+        if (selectedProductTypes.length > 0 && !selectedProductTypes.includes(item.productType)) return false;
+        if (onlyInStock && !item.inStock) return false;
+
+        if (priceRange === 'under-30' && item.price >= 30) return false;
+        if (priceRange === 'under-60' && item.price >= 60) return false;
+        if (priceRange === '50-150' && (item.price < 50 || item.price > 150)) return false;
+        if (priceRange === 'over-150' && item.price <= 150) return false;
+        if (
+          priceRange === 'free-relay-150' &&
+          !(typeof item.shippingRelayPrice === 'number' && (item.price >= 150 || item.shippingRelayPrice === 0))
+        ) {
+          return false;
+        }
+
+        if (tokens.length > 0 && !tokens.every((token) => haystack.includes(token))) {
+          return false;
+        }
+
+        return true;
+      })
+      .map(({ item }) => item);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'price-asc') return a.price - b.price;
+      if (sortBy === 'price-desc') return b.price - a.price;
+      if (sortBy === 'name-asc') return a.name.localeCompare(b.name, 'fr');
+      // featured
+      return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
+    });
+  }, [indexedCatalog, searchQuery, selectedDomain, selectedBrands, selectedProductTypes, priceRange, onlyInStock, onlyPacks, sortBy]);
+
+  const activeFilterCount =
+    (selectedDomain !== 'all' ? 1 : 0) +
+    selectedBrands.length +
+    selectedProductTypes.length +
+    (priceRange !== 'all' ? 1 : 0) +
+    (onlyInStock ? 1 : 0) +
+    (onlyPacks ? 1 : 0) +
+    (searchQuery.trim() ? 1 : 0);
+
+  const resetAllFilters = () => {
+    setSearchQuery('');
+    setSelectedDomain('all');
+    setSelectedBrands([]);
+    setSelectedProductTypes([]);
+    setPriceRange('all');
+    setOnlyInStock(false);
+    setOnlyPacks(false);
+    setSortBy('featured');
+  };
+
+  const toggleBrand = (brand: string) => {
+    setSelectedBrands((prev) =>
+      prev.includes(brand) ? prev.filter((b) => b !== brand) : [...prev, brand]
+    );
+  };
+
+  const toggleProductType = (productType: string) => {
+    setSelectedProductTypes((prev) =>
+      prev.includes(productType) ? prev.filter((t) => t !== productType) : [...prev, productType]
+    );
+  };
+
+  // Cart Operations
+  const addToCart = (product: ToolProduct, quantity = 1) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.product.id === product.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.product.id === product.id ? { ...i, quantity: i.quantity + quantity } : i
+        );
+      }
+      return [...prev, { product, quantity }];
+    });
+    setOrderSubmitted(false);
+    setJustAddedId(product.id);
+    setTimeout(() => {
+      setJustAddedId((curr) => (curr === product.id ? null : curr));
+    }, 1200);
+    trackEvent('tool_added_to_cart', { sku: product.sku, name: product.name, qty: quantity });
+  };
+
+  const updateCartQty = (id: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.product.id === id ? { ...item, quantity: item.quantity + delta } : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  };
+
+  const removeFromCart = (id: string) => {
+    setCart((prev) => prev.filter((item) => item.product.id !== id));
+  };
+
+  const FREE_RELAY_THRESHOLD = FREE_RELAY_THRESHOLD_EUR;
+  const CHRISTMAS_DISCOUNT_THRESHOLD = CHRISTMAS_DISCOUNT_THRESHOLD_EUR;
+
+  const totalItemsInCart = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const christmasDiscount =
+    cartSubtotal >= CHRISTMAS_DISCOUNT_THRESHOLD
+      ? Math.round(cartSubtotal * 0.05 * 100) / 100
+      : 0;
+
+  const cartShipping = useMemo(
+    () => calculateCartShipping(cart, cartSubtotal, FREE_RELAY_THRESHOLD),
+    [cart, cartSubtotal, FREE_RELAY_THRESHOLD]
+  );
+
+  const {
+    totalProductWeightKg,
+    totalPackedWeightKg,
+    isPallet: isCartPallet,
+    tierLabel: cartTierLabel,
+    rawRelayShippingCost,
+    relayShippingCost,
+    homeShippingCost,
+    qualifiesFreeRelay,
+    remainingForFreeRelay,
+  } = cartShipping;
+
+  const selectedShippingCost: number | null =
+    deliveryMode === 'pickup'
+      ? 0
+      : deliveryMode === 'relay'
+        ? relayShippingCost
+        : homeShippingCost;
+
+  const cartTotal =
+    Math.round((cartSubtotal - christmasDiscount + (selectedShippingCost ?? 0)) * 100) / 100;
+
+  const melCheck = useMemo(() => checkMelLocation(orderForm.city), [orderForm.city]);
+  const isPickupImpossible = melCheck.status === 'outside_mel';
+
+  const openProductModal = (product: ToolProduct, imageIdx = 0) => {
+    setActiveProduct(product);
+    setActiveModalImageIdx(imageIdx);
+    setModalQty(1);
+    if (product.variants && product.variants.length > 0) {
+      setSelectedVersionId(product.variants[0].versionId);
+      setSelectedTopId(product.variants[0].topId || '');
+    }
+  };
+
+  const activeVariant = useMemo(() => {
+    if (!activeProduct?.variants || activeProduct.variants.length === 0) return null;
+    const hasTopOptions = Boolean(activeProduct.topOptions && activeProduct.topOptions.length > 0);
+    return (
+      activeProduct.variants.find((v) =>
+        hasTopOptions
+          ? v.versionId === selectedVersionId && v.topId === selectedTopId
+          : v.versionId === selectedVersionId
+      ) || activeProduct.variants[0]
+    );
+  }, [activeProduct, selectedVersionId, selectedTopId]);
+
+  const handleOpenProductCart = (product: ToolProduct) => {
+    if (product.variants && product.variants.length > 0) {
+      openProductModal(product, 0);
+      return;
+    }
+    const alreadyInCart = cart.some((item) => item.product.id === product.id);
+    if (!alreadyInCart) {
+      addToCart(product, 1);
+    }
+    setOrderSubmitted(false);
+    setCartOpen(true);
+  };
+
+  const scrollToSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleHeroSearchSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setHeroSearchOpen(false);
+    setSelectedDomain('all');
+    setSelectedBrands([]);
+    setSelectedProductTypes([]);
+    setPriceRange('all');
+    setOnlyInStock(false);
+    setOnlyPacks(false);
+    scrollToSection('catalogue-produits');
+  };
+
+  const handleOrderSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOrderError('');
+
+    if (cart.length === 0) {
+      setOrderError('Votre panier est vide.');
+      return;
+    }
+    if (!orderForm.fullName.trim() || orderForm.fullName.trim().length < 2) {
+      setOrderError('Veuillez renseigner votre nom complet.');
+      return;
+    }
+    const phoneClean = orderForm.phone.replace(/[\s.-]/g, '');
+    if (!/^(?:(?:\+|00)33|0)[1-9]\d{8}$/.test(phoneClean)) {
+      setOrderError('Veuillez saisir un numéro de téléphone valide (ex: 06 12 34 56 78).');
+      return;
+    }
+    if (!orderForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orderForm.email.trim())) {
+      setOrderError('Veuillez saisir une adresse email valide.');
+      return;
+    }
+    if (!orderForm.city.trim()) {
+      setOrderError(
+        deliveryMode === 'relay'
+          ? 'Veuillez indiquer votre ville, code postal ou Point Relais Mondial Relay.'
+          : 'Veuillez indiquer votre ville ou adresse de livraison/retrait.'
+      );
+      return;
+    }
+    if (deliveryMode === 'pickup' && melCheck.status !== 'in_mel') {
+      setOrderError(
+        melCheck.message ||
+          'Impossible : la remise en main propre (0 €) est réservée uniquement aux communes et codes postaux de la Métropole Européenne de Lille (MEL).'
+      );
+      return;
+    }
+
+    setIsOrdering(true);
+    trackEvent('tool_order_submitted', { total: cartTotal, itemCount: totalItemsInCart });
+
+    const itemsSummary = cart
+      .map((i) => `- ${i.quantity}x ${i.product.name} [${i.product.brand} / ${i.product.sku}] (${formatEuro(i.product.price)} u.)`)
+      .join('\n');
+
+    const deliveryLabel =
+      deliveryMode === 'pickup'
+        ? 'Remise en main propre (Métropole Lilloise — 0 €)'
+        : deliveryMode === 'relay'
+          ? `Point Relais Mondial Relay (${
+              relayShippingCost !== null
+                ? relayShippingCost === 0
+                  ? 'OFFERT dès 150 €*'
+                  : formatEuro(relayShippingCost)
+                : 'Sur devis'
+            })`
+          : `Livraison à domicile (${homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})`;
+
+    try {
+      const formPayload = new FormData();
+      formPayload.append('type', 'COMMANDE OUTILLAGE WAM AUTO');
+      formPayload.append('name', orderForm.fullName.trim());
+      formPayload.append('phone', orderForm.phone.trim());
+      formPayload.append('email', orderForm.email.trim());
+      formPayload.append('cityPostalCode', orderForm.city.trim());
+      formPayload.append('deliveryMode', deliveryLabel);
+      formPayload.append(
+        'message',
+        `COMMANDE OUTILLAGE (${totalItemsInCart} articles · Sous-total: ${formatEuro(cartSubtotal)}${
+          christmasDiscount > 0 ? ` · Remise Noël -5% (≥300€): -${formatEuro(christmasDiscount)}` : ''
+        } · Livraison: ${deliveryLabel} · Total: ${
+          selectedShippingCost !== null
+            ? formatEuro(cartTotal)
+            : `${formatEuro(cartSubtotal - christmasDiscount)} + frais sur devis`
+        })\n\nArticles:\n${itemsSummary}\n\nRemarques client: ${orderForm.notes || 'Aucune'}`
+      );
+
+      await fetch('https://formbold.com/s/oeYw5', {
+        method: 'POST',
+        body: formPayload,
+        headers: { Accept: 'application/json' },
+      });
+    } catch (err) {
+      console.warn('Order submission dispatch:', err);
+    } finally {
+      setIsOrdering(false);
+      setOrderSubmitted(true);
+      setCart([]);
+    }
+  };
+
+  const renderSvgIllustration = (product: ToolProduct) => {
+    const iconProps = { className: 'w-14 h-14 text-amber-400/80 stroke-[1.5]' };
+    let IconEl = <Wrench {...iconProps} />;
+    if (product.svgIconKey === 'scanner') IconEl = <Cpu {...iconProps} />;
+    if (product.svgIconKey === 'gauge') IconEl = <Gauge {...iconProps} />;
+    if (product.svgIconKey === 'brake') IconEl = <Disc {...iconProps} />;
+    if (product.svgIconKey === 'battery') IconEl = <BatteryCharging {...iconProps} />;
+
+    return (
+      <div className="w-full h-full bg-[#121318] relative flex flex-col items-center justify-center p-6 select-none overflow-hidden">
+        <div
+          className="absolute inset-0 opacity-20"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 1px 1px, rgba(251, 191, 36, 0.25) 1px, transparent 0)',
+            backgroundSize: '18px 18px',
+          }}
+        />
+        <div className="relative z-10 flex flex-col items-center gap-3 text-center">
+          <div className="w-20 h-20 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-center shadow-inner">
+            {IconEl}
+          </div>
+          <div className="space-y-0.5">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-amber-400/90 block">
+              {product.sku}
+            </span>
+            <span className="text-[11px] font-medium text-neutral-400 block max-w-[200px] truncate">
+              {product.productType}
+            </span>
+            <span className="text-[10px] text-neutral-500 block pt-0.5">
+              Photo à venir
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const FilterPanelContent = () => (
+    <div className="space-y-6">
+      {/* Header & Reset */}
+      <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
+        <span className="font-display font-bold text-sm text-white flex items-center gap-2">
+          <SlidersHorizontal className="w-4 h-4 text-amber-400" />
+          <span>Filtres catalogue</span>
+        </span>
+        {activeFilterCount > 0 && (
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className="text-xs font-medium text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Réinitialiser</span>
+          </button>
+        )}
+      </div>
+
+      {/* Marque */}
+      <div className="space-y-2.5">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300">
+          Marque
+        </h3>
+        {availableBrands.length === 0 ? (
+          <p className="text-[11px] text-neutral-500 leading-relaxed">
+            Les marques s’afficheront automatiquement dès l’ajout des références.
+          </p>
+        ) : (
+          <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+            {availableBrands.map((brand) => {
+              const checked = selectedBrands.includes(brand.name);
+              return (
+                <label
+                  key={brand.name}
+                  className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg hover:bg-neutral-900 cursor-pointer text-xs transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 text-neutral-200">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleBrand(brand.name)}
+                      className="w-4 h-4 rounded border-neutral-700 bg-neutral-950 accent-amber-400 cursor-pointer"
+                    />
+                    <span className={checked ? 'font-semibold text-white' : ''}>{brand.name}</span>
+                  </span>
+                  <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
+                    {brand.count}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Type de produit */}
+      <div className="space-y-2.5 pt-4 border-t border-neutral-800/80">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300">
+          Type de produit
+        </h3>
+        {availableProductTypes.length === 0 ? (
+          <p className="text-[11px] text-neutral-500 leading-relaxed">
+            Les catégories de produits s’afficheront automatiquement avec les articles.
+          </p>
+        ) : (
+          <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+            {availableProductTypes.map((type) => {
+              const checked = selectedProductTypes.includes(type.name);
+              return (
+                <label
+                  key={type.name}
+                  className="flex items-center justify-between gap-2 py-1.5 px-2 rounded-lg hover:bg-neutral-900 cursor-pointer text-xs transition-colors"
+                >
+                  <span className="flex items-center gap-2.5 text-neutral-200 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleProductType(type.name)}
+                      className="w-4 h-4 rounded border-neutral-700 bg-neutral-950 accent-amber-400 cursor-pointer shrink-0"
+                    />
+                    <span className={`truncate ${checked ? 'font-semibold text-white' : ''}`}>
+                      {type.name}
+                    </span>
+                  </span>
+                  <span className="font-mono text-[11px] text-neutral-500 tabular-nums shrink-0">
+                    {type.count}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Tranche de prix */}
+      <div className="space-y-2.5 pt-4 border-t border-neutral-800/80">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300">
+          Budget / Prix
+        </h3>
+        <div className="grid grid-cols-2 gap-1.5">
+          {[
+            { id: 'all', label: 'Tous prix' },
+            { id: 'under-30', label: '< 30 €' },
+            { id: 'under-60', label: '< 60 €' },
+            { id: '50-150', label: '50 – 150 €' },
+            { id: 'over-150', label: '> 150 €' },
+            { id: 'free-relay-150', label: 'Relais 0 € (≥150€*)' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setPriceRange(opt.id as any)}
+              className={`py-2 px-2 rounded-lg text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap truncate ${
+                priceRange === opt.id
+                  ? 'bg-amber-400/15 border-amber-400 text-amber-300 font-semibold'
+                  : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Disponibilité & Offres */}
+      <div className="pt-4 border-t border-neutral-800/80 space-y-2">
+        <label className="flex items-center justify-between gap-2 py-1.5 cursor-pointer text-xs">
+          <span className="font-semibold text-neutral-200">En stock uniquement</span>
+          <input
+            type="checkbox"
+            checked={onlyInStock}
+            onChange={(e) => setOnlyInStock(e.target.checked)}
+            className="w-4 h-4 rounded border-neutral-700 bg-neutral-950 accent-amber-400 cursor-pointer"
+          />
+        </label>
+        {packProducts.length > 0 && (
+          <label className="flex items-center justify-between gap-2 py-1.5 cursor-pointer text-xs">
+            <span className="font-semibold text-amber-300">Packs &amp; Lots uniquement</span>
+            <input
+              type="checkbox"
+              checked={onlyPacks}
+              onChange={(e) => setOnlyPacks(e.target.checked)}
+              className="w-4 h-4 rounded border-neutral-700 bg-neutral-950 accent-amber-400 cursor-pointer"
+            />
+          </label>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-12 pb-24 pt-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      {/* 1. Storefront Hero Banner */}
+      <section className="relative z-20 rounded-3xl border border-amber-400/35 bg-neutral-900 shadow-2xl overflow-hidden">
+        <div className="absolute inset-0 z-0 rounded-3xl overflow-hidden">
+          <img
+            src={outillageHeroImg}
+            alt="Sélection d'outillage professionnel et bricolage tous domaines WAM Auto"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover object-center brightness-60"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-neutral-950 via-neutral-950/85 to-neutral-950/35" />
+          <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-neutral-950/40" />
+        </div>
+
+        <FestiveGarlandBar className="relative z-10 opacity-90" />
+        <FestiveCornerOrnament className="absolute top-0 right-0 w-44 h-28 z-10 opacity-85" />
+
+        <div className="relative z-10 px-6 pb-8 pt-4 sm:px-10 sm:pb-10 lg:px-12 lg:pb-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+          <div className="lg:col-span-8 space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-amber-400 font-semibold">
+              <TreePine className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>Édition Noël · Boutique Outillage Tous Domaines</span>
+              <span aria-hidden="true" className="text-neutral-600">·</span>
+              <span className="text-neutral-300">Particuliers &amp; Professionnels</span>
+            </div>
+
+            <h1 className="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight leading-[1.1] text-balance">
+              Vente d’Outillage <span className="text-gold-gradient">Tous Domaines</span>
+            </h1>
+
+            <p className="text-sm sm:text-base text-neutral-300 max-w-2xl leading-relaxed">
+              Équipez-vous pour <strong className="text-white">tous types de travaux</strong> : mécanique automobile, bricolage, bâtiment, électroportatif, électricité, plomberie, jardinage et atelier. Recherchez et filtrez facilement par <strong className="text-white">marque, produit et domaine</strong>.
+            </p>
+
+            {/* Prominent Hero Search Bar */}
+            <form
+              ref={heroSearchRef}
+              onSubmit={handleHeroSearchSubmit}
+              className="relative max-w-2xl pt-1"
+              role="search"
+              aria-label="Rechercher un produit dans le catalogue outillage"
+            >
+              <div className="flex items-center bg-neutral-950/90 backdrop-blur-md border border-neutral-700/90 focus-within:border-amber-400 rounded-xl shadow-xl transition-colors">
+                <Search className="w-4 h-4 text-amber-400 ml-4 shrink-0 pointer-events-none" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onFocus={() => {
+                    if (searchQuery.trim()) setHeroSearchOpen(true);
+                  }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    setHeroSearchOpen(val.trim().length > 0);
+                  }}
+                  placeholder="Rechercher une servante, un outil, une marque ou une réf. (ex: Drakkar, 83905, diable...)"
+                  aria-label="Rechercher un outillage"
+                  className="w-full bg-transparent px-3 py-3 text-xs sm:text-sm text-white placeholder-neutral-400 focus:outline-none min-w-0 [&::-webkit-search-cancel-button]:appearance-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setHeroSearchOpen(false);
+                    }}
+                    aria-label="Effacer la recherche"
+                    className="p-2 text-neutral-400 hover:text-white cursor-pointer shrink-0 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  className="m-1.5 px-4 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  Rechercher
+                </button>
+              </div>
+
+              {/* Live Instant Results Dropdown */}
+              {heroSearchOpen && searchQuery.trim().length > 0 && (
+                <div className="absolute left-0 right-0 top-full mt-2 z-30 rounded-2xl bg-neutral-950 border border-neutral-800 shadow-2xl overflow-hidden">
+                  <div className="px-4 py-2.5 border-b border-neutral-800/80 flex items-center justify-between gap-2 text-xs text-neutral-400">
+                    <span>
+                      <strong className="text-white tabular-nums">{globalSearchResults.length}</strong>{' '}
+                      résultat{globalSearchResults.length > 1 ? 's' : ''} pour « {searchQuery.trim()} »
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setHeroSearchOpen(false)}
+                      className="text-neutral-400 hover:text-white cursor-pointer text-xs"
+                    >
+                      Fermer
+                    </button>
+                  </div>
+
+                  {globalSearchResults.length === 0 ? (
+                    <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs text-neutral-400">
+                        Aucun produit trouvé pour « {searchQuery.trim()} ». Essayez un autre mot-clé ou demandez-nous cette référence.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHeroSearchOpen(false);
+                          scrollToSection('demande-outillage-specifique');
+                        }}
+                        className="px-3.5 py-2 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-amber-300 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Demander cet outil
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="divide-y divide-neutral-900 max-h-80 overflow-y-auto">
+                        {globalSearchResults.slice(0, 6).map((item) => {
+                          const hasImg = item.image && !failedImages[item.id];
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                setHeroSearchOpen(false);
+                                openProductModal(item, 0);
+                              }}
+                              className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-neutral-900/90 transition-colors cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div className="w-11 h-11 rounded-lg bg-white/95 border border-neutral-800 overflow-hidden shrink-0 flex items-center justify-center">
+                                  {hasImg ? (
+                                    <img
+                                      src={item.image}
+                                      alt={item.name}
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-contain p-1"
+                                    />
+                                  ) : (
+                                    <Wrench className="w-4 h-4 text-neutral-500" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                                    {item.name}
+                                  </p>
+                                  <p className="text-[11px] text-neutral-400 truncate">
+                                    {item.brand}
+                                    <span aria-hidden="true" className="mx-1.5 text-neutral-600">·</span>
+                                    {item.sku}
+                                    <span aria-hidden="true" className="mx-1.5 text-neutral-600">·</span>
+                                    {item.domain}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="text-xs sm:text-sm font-bold text-amber-400 font-mono tabular-nums whitespace-nowrap shrink-0">
+                                {formatEuro(item.price)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="px-4 py-2.5 bg-neutral-900/70 border-t border-neutral-800/80 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-neutral-400">
+                          Cliquez sur un article pour voir sa fiche complète
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleHeroSearchSubmit()}
+                          className="text-xs font-semibold text-amber-400 hover:text-amber-300 whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Voir tout dans le catalogue ({globalSearchResults.length})
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </form>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-neutral-300">
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-amber-400" />
+                <span>Matériel sélectionné &amp; garanti</span>
+              </span>
+              <span aria-hidden="true" className="text-neutral-700">·</span>
+              <span className="flex items-center gap-1.5">
+                <Truck className="w-4 h-4 text-emerald-400" />
+                <span>Remise en main propre Métropole Lilloise (0€) ou expédition</span>
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => scrollToSection('offres-noel')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-xs font-bold text-neutral-950 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <Gift className="w-3.5 h-3.5" />
+                <span>Offres de Noël (-5 % &amp; Relais 0 €)</span>
+              </button>
+              {packProducts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('packs-lots')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-amber-400/40 text-xs font-semibold text-amber-300 cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <Package className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Packs de Noël ({packProducts.length})</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => scrollToSection('sav-garanties')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                <span>SAV &amp; Garanties</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('demande-outillage-specifique')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-neutral-200 cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <ClipboardList className="w-3.5 h-3.5 text-amber-400" />
+                <span>Demander un outil spécifique</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 lg:items-end justify-end">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="inline-flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-all shadow-lg shadow-amber-500/20 cursor-pointer whitespace-nowrap"
+            >
+              <ShoppingCart className="w-4 h-4 text-neutral-950" />
+              <span>Mon panier</span>
+              <span className="px-2 py-0.5 rounded-md bg-neutral-950 text-amber-400 font-mono text-xs tabular-nums">
+                {totalItemsInCart}
+              </span>
+            </button>
+
+            <a
+              href={`tel:${COMPANY_INFO.phone}`}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-neutral-900/90 hover:bg-neutral-800 border border-neutral-700 text-xs font-semibold text-neutral-200 transition-colors whitespace-nowrap"
+            >
+              <Phone className="w-3.5 h-3.5 text-amber-400" />
+              <span>Conseil outil : {COMPANY_INFO.phoneFormatted}</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      {/* 1A. OPÉRATION NOËL WAM AUTO — CALL TO ACTION & LIVRAISON POINT RELAIS 150 €* */}
+      <section
+        id="offres-noel"
+        className="scroll-mt-24 relative rounded-3xl border border-amber-400/50 bg-gradient-to-br from-[#160b0e] via-[#0e1511] to-neutral-950 p-6 sm:p-8 lg:p-10 pt-8 sm:pt-10 overflow-hidden shadow-2xl space-y-6"
+      >
+        <FestiveGarlandBar className="absolute top-0 left-0 right-0 z-20" />
+        <FestiveCornerOrnament className="absolute top-0 right-0 w-48 h-32 opacity-95" />
+        <FestiveCornerOrnament flip className="hidden lg:block absolute top-0 left-0 w-44 h-28 opacity-75" />
+
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-neutral-800/80 pb-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
+              <TreePine className="w-4 h-4 text-emerald-400 shrink-0" />
+              <Snowflake className="w-3.5 h-3.5 shrink-0" />
+              <span>Opération Noël WAM Auto · Du 1er au 31 décembre</span>
+            </div>
+            <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight text-balance">
+              Faites plaisir avec du matériel pro : <span className="text-gold-gradient">Offres de Noël</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+              Commandez avant le <strong className="text-white">18 décembre</strong> pour une livraison garantie avant Noël via Mondial Relay, ou jusqu’au <strong className="text-white">23 décembre</strong> sur la Métropole Lilloise (livraison 0 €).
+            </p>
+          </div>
+
+          <div className="shrink-0 p-4 rounded-2xl bg-emerald-500/12 border border-emerald-500/40 space-y-1 max-w-sm">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-400">
+              <Truck className="w-4 h-4 shrink-0" />
+              <span>Point Relais Mondial Relay OFFERT dès 150 €*</span>
+            </div>
+            <p className="text-[11px] text-neutral-300 leading-snug">
+              Déduit automatiquement dans votre panier dès <strong className="text-white tabular-nums">150 €*</strong> d’achat (*colis jusqu’à 30 kg emballés, hors matériel lourd sur palette).
+            </p>
+          </div>
+        </div>
+
+        {/* 4 Key Holiday Perks */}
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <button
+            type="button"
+            onClick={() => scrollToSection('packs-lots')}
+            className="text-left p-4 rounded-2xl bg-neutral-950/85 hover:bg-neutral-900 border border-amber-400/35 hover:border-amber-400 transition-all cursor-pointer flex flex-col justify-between gap-3 group"
+          >
+            <div className="space-y-1">
+              <span className="text-[11px] font-mono uppercase text-red-400 block">
+                Jusqu’à -69 €
+              </span>
+              <h3 className="font-display font-bold text-sm text-white">
+                10 Packs de Noël
+              </h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
+                Lots prêts à offrir : démarrage hiver, éclairage, perçage, soudure, vidange...
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 group-hover:translate-x-0.5 transition-transform">
+              <span>Voir les packs</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDomain('all');
+              setOnlyPacks(false);
+              setPriceRange('under-30');
+              scrollToSection('catalogue-grille');
+            }}
+            className="text-left p-4 rounded-2xl bg-neutral-950/85 hover:bg-neutral-900 border border-neutral-800 hover:border-amber-400/50 transition-all cursor-pointer flex flex-col justify-between gap-3 group"
+          >
+            <div className="space-y-1">
+              <span className="text-[11px] font-mono uppercase text-amber-400 block">
+                Dès 10,90 €
+              </span>
+              <h3 className="font-display font-bold text-sm text-white">
+                Idées cadeaux &lt; 30 € &amp; &lt; 60 €
+              </h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
+                Lampes LED, jerricans, pinces, clés, raccords rapides et consommables d’atelier.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-400">
+                <span>Filtrer &lt; 30 €</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDomain('all');
+              setOnlyPacks(false);
+              setPriceRange('free-relay-150');
+              scrollToSection('catalogue-grille');
+            }}
+            className="text-left p-4 rounded-2xl bg-neutral-950/85 hover:bg-neutral-900 border border-emerald-500/35 hover:border-emerald-400 transition-all cursor-pointer flex flex-col justify-between gap-3 group"
+          >
+            <div className="space-y-1">
+              <span className="text-[11px] font-mono uppercase text-emerald-400 block">
+                Livraison 0 €
+              </span>
+              <h3 className="font-display font-bold text-sm text-white">
+                Point Relais offert ≥ 150 €*
+              </h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
+                + <strong className="text-white">-5 % supplémentaires</strong> dès <strong className="text-white">300 €</strong> + test batterie offert sur la MEL.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 group-hover:translate-x-0.5 transition-transform">
+              <span>Voir les articles éligibles</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setPrefillRequestTool('Carte cadeau virtuelle WAM Auto (25 € / 50 € / 100 €)');
+              scrollToSection('demande-outillage-specifique');
+            }}
+            className="text-left p-4 rounded-2xl bg-neutral-950/85 hover:bg-neutral-900 border border-neutral-800 hover:border-amber-400/50 transition-all cursor-pointer flex flex-col justify-between gap-3 group"
+          >
+            <div className="space-y-1">
+              <span className="text-[11px] font-mono uppercase text-amber-400 block">
+                Envoi par e-mail · Valable 1 an
+              </span>
+              <h3 className="font-display font-bold text-sm text-white">
+                Cartes cadeaux virtuelles
+              </h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">
+                Montants <strong className="text-white">25 € · 50 € · 100 €</strong> (carte numérique) utilisables sur tout l’outillage, le diagnostic et l’entretien auto.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 group-hover:translate-x-0.5 transition-transform">
+              <span>Commander une carte virtuelle</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
+        </div>
+
+        {/* Fast Budget Strip CTA */}
+        <div className="relative z-10 pt-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-neutral-300 font-semibold">
+              <Tag className="w-3.5 h-3.5 text-amber-400" />
+              <span>Accès rapide par budget cadeau :</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedDomain('all');
+                setOnlyPacks(false);
+                setPriceRange('under-30');
+                scrollToSection('catalogue-grille');
+              }}
+              className="px-3 py-1.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-400/50 text-neutral-200 font-medium cursor-pointer transition-colors whitespace-nowrap"
+            >
+              Moins de 30 €
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedDomain('all');
+                setOnlyPacks(false);
+                setPriceRange('under-60');
+                scrollToSection('catalogue-grille');
+              }}
+              className="px-3 py-1.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-400/50 text-neutral-200 font-medium cursor-pointer transition-colors whitespace-nowrap"
+            >
+              Moins de 60 €
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedDomain('all');
+                setOnlyPacks(false);
+                setPriceRange('free-relay-150');
+                scrollToSection('catalogue-grille');
+              }}
+              className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            >
+              Point Relais offert (≥ 150 €*)
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => scrollToSection('packs-lots')}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
+          >
+            <Gift className="w-3.5 h-3.5" />
+            <span>Explorer les 10 Packs de Noël</span>
+          </button>
+        </div>
+
+        <p className="relative z-10 text-[11px] text-neutral-400 pt-1">
+          * Offre Point Relais offert dès 150 € valable sur tous les colis Mondial Relay jusqu’à 30 kg emballés (+10 % emballage inclus, hors équipements lourds expédiés sur palette).
+        </p>
+      </section>
+
+      {/* 1B. Featured Packs & Lots Spotlight */}
+      <ToolPacksSection
+        packs={packProducts}
+        justAddedId={justAddedId}
+        failedImages={failedImages}
+        onImageError={(id) => setFailedImages((prev) => ({ ...prev, [id]: true }))}
+        onViewProduct={(product, imageIdx = 0) => {
+          setActiveProduct(product);
+          setActiveModalImageIdx(imageIdx);
+          setModalQty(1);
+        }}
+        onAddToCart={addToCart}
+        onOpenProductCart={handleOpenProductCart}
+        formatEuro={formatEuro}
+      />
+
+      {/* 2. Search Bar, Domain Tabs & Toolbar */}
+      <section id="catalogue-produits" className="scroll-mt-24 space-y-4">
+        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+          {/* Search Input */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              scrollToSection('catalogue-grille');
+            }}
+            className="relative flex-1 max-w-2xl"
+          >
+            <Search className="w-4 h-4 text-neutral-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Rechercher un outil, une marque, un produit, un domaine ou une référence..."
+              aria-label="Filtrer le catalogue d'outillage"
+              className="w-full bg-neutral-900 border border-neutral-800 focus:border-amber-400 rounded-xl pl-11 pr-10 py-3 text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none transition-colors [&::-webkit-search-cancel-button]:appearance-none"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Effacer la recherche"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </form>
+
+          {/* Right Controls: Sort + Mobile Filter Toggle + Cart Button */}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setMobileFiltersOpen(!mobileFiltersOpen)}
+              className="lg:hidden flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-neutral-900 border border-neutral-800 text-xs font-semibold text-neutral-200 hover:border-neutral-700 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
+              <span>Filtres{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+            </button>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              aria-label="Trier les produits"
+              className="bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-neutral-200 font-medium focus:outline-none focus:border-amber-400 cursor-pointer"
+            >
+              <option value="featured">Tri : Sélection WAM Auto</option>
+              <option value="price-asc">Prix : croissant</option>
+              <option value="price-desc">Prix : décroissant</option>
+              <option value="name-asc">Nom : A à Z</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-xs font-semibold text-white cursor-pointer transition-colors"
+            >
+              <ShoppingCart className="w-3.5 h-3.5 text-amber-400" />
+              <span>Mon panier</span>
+              <span className="font-mono text-amber-400 tabular-nums">({totalItemsInCart})</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Interactive Domain Filter Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDomain('all');
+              setOnlyPacks(false);
+            }}
+            className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              selectedDomain === 'all' && !onlyPacks
+                ? 'bg-amber-400 text-neutral-950 font-bold'
+                : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800 hover:text-white'
+            }`}
+          >
+            Tous les domaines{TOOLS_CATALOG.length > 0 ? ` (${TOOLS_CATALOG.length})` : ''}
+          </button>
+          {packProducts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setOnlyPacks((prev) => !prev);
+                setSelectedDomain('all');
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                onlyPacks
+                  ? 'bg-amber-400 text-neutral-950 font-bold'
+                  : 'bg-neutral-900 border border-amber-400/40 text-amber-300 hover:bg-neutral-800'
+              }`}
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>Packs &amp; Lots ({packProducts.length})</span>
+            </button>
+          )}
+          {(TOOLS_CATALOG.length > 0
+            ? activeDomainsInCatalog
+            : TOOL_DOMAINS.map((name) => ({ name, count: 0 }))
+          ).map((domain) => (
+            <button
+              key={domain.name}
+              type="button"
+              onClick={() => {
+                setSelectedDomain(domain.name);
+                setOnlyPacks(false);
+              }}
+              className={`px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                selectedDomain === domain.name && !onlyPacks
+                  ? 'bg-amber-400 text-neutral-950 font-bold'
+                  : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800 hover:text-white'
+              }`}
+            >
+              {domain.name}{TOOLS_CATALOG.length > 0 ? ` (${domain.count})` : ''}
+            </button>
+          ))}
+        </div>
+
+        {/* Mobile Collapsible Filters */}
+        {mobileFiltersOpen && (
+          <div className="lg:hidden p-5 rounded-2xl bg-neutral-900/90 border border-neutral-800">
+            <FilterPanelContent />
+          </div>
+        )}
+      </section>
+
+      {/* 3. Main Catalog Layout: Sidebar Filters + 3-Col Product Grid */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Desktop Sidebar Filters */}
+        <aside className="hidden lg:block lg:col-span-3 rounded-2xl bg-neutral-900/60 border border-neutral-800 p-5 sticky top-24">
+          <FilterPanelContent />
+        </aside>
+
+        {/* Product Grid Area */}
+        <div id="catalogue-grille" className="lg:col-span-9 scroll-mt-24 space-y-5">
+          {/* Active filter summary line */}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-400">
+            <span>
+              <strong className="text-white tabular-nums">{filteredProducts.length}</strong>{' '}
+              produit{filteredProducts.length > 1 ? 's' : ''} trouvé{filteredProducts.length > 1 ? 's' : ''} sur{' '}
+              <span className="tabular-nums">{TOOLS_CATALOG.length}</span>
+            </span>
+
+            {activeFilterCount > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                {searchQuery.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-neutral-900 border border-amber-400/40 text-amber-300 hover:text-white cursor-pointer"
+                  >
+                    <span>Recherche : « {searchQuery.trim()} »</span>
+                    <X className="w-3 h-3 text-amber-400" />
+                  </button>
+                )}
+                {onlyPacks && (
+                  <button
+                    type="button"
+                    onClick={() => setOnlyPacks(false)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-neutral-900 border border-amber-400/40 text-amber-300 hover:text-white cursor-pointer"
+                  >
+                    <span>Packs &amp; Lots uniquement</span>
+                    <X className="w-3 h-3 text-amber-400" />
+                  </button>
+                )}
+                {priceRange !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setPriceRange('all')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-neutral-900 border border-amber-400/40 text-amber-300 hover:text-white cursor-pointer"
+                  >
+                    <span>
+                      {priceRange === 'under-30'
+                        ? 'Budget < 30 €'
+                        : priceRange === 'under-60'
+                          ? 'Budget < 60 €'
+                          : priceRange === '50-150'
+                            ? 'Budget 50 – 150 €'
+                            : priceRange === 'over-150'
+                              ? 'Budget > 150 €'
+                              : 'Point Relais offert (≥ 150 €*)'}
+                    </span>
+                    <X className="w-3 h-3 text-amber-400" />
+                  </button>
+                )}
+                {selectedBrands.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => toggleBrand(b)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-neutral-900 border border-neutral-700 text-neutral-200 hover:text-white cursor-pointer"
+                  >
+                    <span>Marque: {b}</span>
+                    <X className="w-3 h-3 text-neutral-400" />
+                  </button>
+                ))}
+                {selectedProductTypes.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => toggleProductType(t)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-neutral-900 border border-neutral-700 text-neutral-200 hover:text-white cursor-pointer"
+                  >
+                    <span>Produit: {t}</span>
+                    <X className="w-3 h-3 text-neutral-400" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Empty State */}
+          {TOOLS_CATALOG.length === 0 ? (
+            <div className="rounded-3xl border border-neutral-800 bg-neutral-900/50 p-10 sm:p-14 text-center space-y-5">
+              <div className="w-14 h-14 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-center text-amber-400 mx-auto">
+                <ShoppingBag className="w-6 h-6" />
+              </div>
+              <div className="space-y-2 max-w-lg mx-auto">
+                <h3 className="font-display font-bold text-xl text-white">
+                  Catalogue outillage en cours d’ajout
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed">
+                  Notre boutique en ligne accueille très prochainement l’ensemble de nos références pour <strong className="text-neutral-200">tous les domaines</strong> (mécanique, bricolage, bâtiment, électricité, plomberie, électroportatif, jardinage, atelier). Besoin d’un outil dès aujourd’hui ? Contactez-nous directement pour connaître nos disponibilités et tarifs.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <a
+                  href={`tel:${COMPANY_INFO.phone}`}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer"
+                >
+                  <Phone className="w-4 h-4" />
+                  <span>Appeler ({COMPANY_INFO.phoneFormatted})</span>
+                </a>
+                <a
+                  href={`https://wa.me/33782993591?text=${encodeURIComponent(
+                    'Bonjour WAM Auto, je recherche un outillage spécifique.'
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Demander sur WhatsApp</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('demande-outillage-specifique')}
+                  className="px-5 py-3 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-xs cursor-pointer"
+                >
+                  Formulaire de demande
+                </button>
+              </div>
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="rounded-3xl border border-neutral-800 bg-neutral-900/50 p-12 text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-center text-amber-400 mx-auto">
+                <Search className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 max-w-md mx-auto">
+                <h3 className="font-display font-bold text-lg text-white">
+                  {searchQuery.trim()
+                    ? `Aucun résultat pour « ${searchQuery.trim()} »`
+                    : 'Aucun outillage ne correspond à ces critères'}
+                </h3>
+                <p className="text-xs text-neutral-400">
+                  Modifiez votre recherche, élargissez la tranche de prix ou réinitialisez les filtres actifs. Vous cherchez une référence précise non listée ? Contactez-nous directement.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer"
+                >
+                  Réinitialiser les filtres
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('demande-outillage-specifique')}
+                  className="px-4 py-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-xs cursor-pointer"
+                >
+                  Demander une référence spécifique
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* Uniform Product Grid */
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+                {filteredProducts.slice(0, visibleCount).map((product) => {
+                const isAdded = justAddedId === product.id;
+                const showImage = product.image && !failedImages[product.id];
+
+                return (
+                  <article
+                    key={product.id}
+                    className={`group rounded-2xl bg-neutral-900/70 border overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 ${
+                      isPackProduct(product)
+                        ? 'border-amber-400/40 hover:border-amber-400/70'
+                        : 'border-neutral-800 hover:border-neutral-700'
+                    }`}
+                  >
+                    {/* 4:3 Image / Studio Card */}
+                    <div
+                      onClick={() => openProductModal(product, 0)}
+                      className={`aspect-[4/3] w-full overflow-hidden cursor-pointer relative ${
+                        showImage && product.imageFit === 'contain'
+                          ? 'bg-white p-3'
+                          : 'bg-[#121318]'
+                      }`}
+                    >
+                      {showImage ? (
+                        <img
+                          src={product.image}
+                          alt={`${product.name} - ${product.brand}`}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedImages((prev) => ({ ...prev, [product.id]: true }))
+                          }
+                          className={`w-full h-full object-center group-hover:scale-103 transition-transform duration-300 ${
+                            product.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+                          }`}
+                        />
+                      ) : (
+                        renderSvgIllustration(product)
+                      )}
+                    </div>
+
+                    {/* Product Body */}
+                    <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                      <div className="space-y-2">
+                        {/* Unboxed Metadata Line */}
+                        <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-neutral-400 font-semibold truncate">
+                          <span className="text-amber-400">{product.brand}</span>
+                          <span aria-hidden="true" className="text-neutral-600">·</span>
+                          <span className="truncate">{product.domain}</span>
+                          {isPackProduct(product) && (
+                            <>
+                              <span aria-hidden="true" className="text-neutral-600">·</span>
+                              <span className="text-emerald-400 shrink-0">Offre Pack</span>
+                            </>
+                          )}
+                        </div>
+
+                        <h2
+                          onClick={() => openProductModal(product, 0)}
+                          className="font-display font-semibold text-base text-white leading-snug cursor-pointer hover:text-amber-300 transition-colors"
+                        >
+                          {product.name}
+                        </h2>
+
+                        <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
+                          {product.shortDesc}
+                        </p>
+
+                        <div className="text-[11px] text-neutral-500 flex items-center gap-1.5 pt-0.5 flex-wrap">
+                          <span>{product.productType}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono">{product.sku}</span>
+                          {product.weightKg !== undefined && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-neutral-400">{formatWeightKg(product.weightKg)}</span>
+                            </>
+                          )}
+                          {product.documents && product.documents.length > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveProduct(product);
+                                  setActiveModalImageIdx(0);
+                                  setModalQty(1);
+                                }}
+                                className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 font-medium cursor-pointer"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span>{product.documents.length} PDF</span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pt-4 border-t border-neutral-800/80 space-y-3">
+                        <div className="space-y-1">
+                          <div className="flex items-baseline justify-between">
+                            <div className="flex items-baseline gap-2">
+                              <span className="font-display font-bold text-xl text-white tabular-nums">
+                                {product.variants && product.variants.length > 0
+                                  ? `Dès ${formatEuro(product.price)}`
+                                  : formatEuro(product.price)}
+                              </span>
+                              {product.originalPrice && (
+                                <span className="text-xs text-neutral-500 line-through tabular-nums">
+                                  {formatEuro(product.originalPrice)}
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={`text-[11px] font-medium ${
+                                product.inStock ? 'text-emerald-400' : 'text-amber-400'
+                              }`}
+                            >
+                              {product.stockLabel || (product.inStock ? 'En stock' : 'Sur commande')}
+                            </span>
+                          </div>
+
+                          {(product.shippingRelayPrice !== undefined ||
+                            product.shippingHomePrice !== undefined ||
+                            product.shippingNote) && (
+                            <p className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <Truck className="w-3 h-3 text-amber-400 shrink-0" />
+                              {product.shippingRelayPrice !== undefined ? (
+                                <>
+                                  <span>
+                                    Point Relais :{' '}
+                                    {product.shippingRelayPrice === 0 || product.price >= 150 ? (
+                                      <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
+                                    ) : (
+                                      <strong className="text-neutral-200 tabular-nums">
+                                        {formatEuro(product.shippingRelayPrice)}
+                                      </strong>
+                                    )}
+                                  </span>
+                                  {product.shippingHomePrice !== undefined && (
+                                    <>
+                                      <span aria-hidden="true" className="text-neutral-600">
+                                        ·
+                                      </span>
+                                      <span>
+                                        Domicile :{' '}
+                                        <strong className="text-neutral-200 tabular-nums">
+                                          {formatEuro(product.shippingHomePrice)}
+                                        </strong>
+                                      </span>
+                                    </>
+                                  )}
+                                </>
+                              ) : (
+                                product.shippingNote && <span>{product.shippingNote}</span>
+                              )}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="space-y-2">
+                          {product.variants && product.variants.length > 0 ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => openProductModal(product, 0)}
+                                className="w-full py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <SlidersHorizontal className="w-3.5 h-3.5" />
+                                <span>Personnaliser ({product.variants.length} versions)</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setCartOpen(true)}
+                                aria-label={`Ouvrir mon panier`}
+                                className="w-full py-2.5 px-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-amber-400/40 hover:border-amber-400 text-xs font-semibold text-amber-300 flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <ShoppingCart className="w-4 h-4 text-amber-400" />
+                                <span>Mon panier</span>
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <div className="grid grid-cols-5 gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openProductModal(product, 0)}
+                                  className="col-span-2 py-2.5 px-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-800 text-xs font-semibold text-neutral-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Eye className="w-3.5 h-3.5 text-neutral-400" />
+                                  <span>Détails</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => addToCart(product, 1)}
+                                  className={`col-span-3 py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                                    isAdded
+                                      ? 'bg-emerald-500 text-neutral-950'
+                                      : 'bg-amber-400 hover:bg-amber-300 text-neutral-950'
+                                  }`}
+                                >
+                                  {isAdded ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                                      <span>Ajouté</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                                      <span>Ajouter</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenProductCart(product)}
+                                aria-label={`Ouvrir mon panier pour ${product.name}`}
+                                className="w-full py-2.5 px-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-amber-400/40 hover:border-amber-400 text-xs font-semibold text-amber-300 flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
+                              >
+                                <ShoppingCart className="w-4 h-4 text-amber-400" />
+                                <span>Mon panier</span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+              </div>
+
+              {filteredProducts.length > visibleCount && (
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + 24)}
+                    className="px-6 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer transition-colors"
+                  >
+                    Afficher plus ({Math.min(24, filteredProducts.length - visibleCount)} suivants sur {filteredProducts.length - visibleCount} restants)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(filteredProducts.length)}
+                    className="px-5 py-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-200 font-semibold text-xs cursor-pointer transition-colors"
+                  >
+                    Tout afficher ({filteredProducts.length})
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* 4. Service Après-Vente & Garanties Fabricant */}
+      <ToolSavSection />
+
+      {/* 5. Formulaire de Demande d’Outillage Spécifique */}
+      <SpecificToolRequestSection prefillTool={prefillRequestTool} />
+
+      {/* ========================================================= */}
+      {/* PRODUCT DETAIL MODAL (PDP)                                */}
+      {/* ========================================================= */}
+      {activeProduct && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setActiveProduct(null)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl bg-neutral-950 border border-neutral-800 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {(() => {
+              const gallery =
+                activeVariant && activeVariant.images.length > 0
+                  ? activeVariant.images
+                  : activeProduct.images && activeProduct.images.length > 0
+                    ? activeProduct.images
+                    : activeProduct.image
+                      ? [activeProduct.image]
+                      : [];
+              const safeImgIdx = Math.min(activeModalImageIdx, Math.max(0, gallery.length - 1));
+              const currentImg = gallery[safeImgIdx] || activeVariant?.image || activeProduct.image;
+              const displayedSku = activeVariant ? activeVariant.sku : activeProduct.sku;
+              const displayedPrice = activeVariant ? activeVariant.price : activeProduct.price;
+              const displayedWarranty = activeVariant ? activeVariant.warranty : activeProduct.warranty;
+
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-12">
+                  {/* Left Image & Gallery */}
+                  <div
+                    className={`md:col-span-5 flex flex-col justify-between relative ${
+                      currentImg && !failedImages[activeProduct.id] && activeProduct.imageFit === 'contain'
+                        ? 'bg-white p-5'
+                        : 'bg-[#121318]'
+                    }`}
+                  >
+                    <div className="flex-1 flex items-center justify-center min-h-[260px] md:min-h-[340px]">
+                      {currentImg && !failedImages[activeProduct.id] ? (
+                        <img
+                          src={currentImg}
+                          alt={activeProduct.name}
+                          referrerPolicy="no-referrer"
+                          className={`w-full h-full max-h-[340px] object-center ${
+                            activeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+                          }`}
+                        />
+                      ) : (
+                        renderSvgIllustration(activeProduct)
+                      )}
+                    </div>
+
+                    {gallery.length > 1 && (
+                      <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-neutral-200/80 mt-3">
+                        {gallery.map((imgUrl, idx) => (
+                          <button
+                            key={`${imgUrl}-${idx}`}
+                            type="button"
+                            onClick={() => setActiveModalImageIdx(idx)}
+                            className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-1 bg-white cursor-pointer transition-all ${
+                              safeImgIdx === idx
+                                ? 'border-amber-500 ring-2 ring-amber-400/30'
+                                : 'border-neutral-200 opacity-70 hover:opacity-100'
+                            }`}
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={`${activeProduct.name} vue ${idx + 1}`}
+                              className="w-full h-full object-contain"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right Details */}
+                  <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6">
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="text-xs text-neutral-400 space-x-1.5">
+                          <span className="text-amber-400 font-bold uppercase">{activeProduct.brand}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{activeProduct.domain}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono text-neutral-300 font-semibold">{displayedSku}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveProduct(null)}
+                          aria-label="Fermer la fiche produit"
+                          className="p-1.5 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white cursor-pointer shrink-0"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div>
+                        <h2 className="font-display font-extrabold text-xl sm:text-2xl text-white">
+                          {activeProduct.name}
+                        </h2>
+                        <p className="text-xs text-neutral-400 mt-1">
+                          Catégorie : <strong className="text-neutral-200">{activeProduct.productType}</strong>
+                        </p>
+                      </div>
+
+                      <div className="flex items-baseline justify-between py-3 border-y border-neutral-800">
+                        <span className="font-display font-black text-3xl text-amber-400 tabular-nums">
+                          {formatEuro(displayedPrice)}
+                        </span>
+                        <span className="text-xs font-medium text-emerald-400">
+                          {activeVariant
+                            ? activeVariant.topLabel
+                              ? `${activeVariant.versionLabel} · ${activeVariant.topLabel}`
+                              : activeVariant.versionLabel
+                            : activeProduct.stockLabel || 'En stock'}
+                        </span>
+                      </div>
+
+                      {/* Interactive Configurator (if product has variants) */}
+                      {activeProduct.variants && activeProduct.versionOptions && (
+                        <div className="p-4 rounded-2xl bg-neutral-900/80 border border-amber-400/30 space-y-4">
+                          <div className="space-y-2">
+                            <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
+                              {activeProduct.versionOptionLabel ||
+                                (activeProduct.topOptions && activeProduct.topOptions.length > 0
+                                  ? '1. Version d’équipement :'
+                                  : 'Version d’équipement :')}
+                            </span>
+                            <div
+                              className={`grid grid-cols-1 gap-2 ${
+                                activeProduct.versionOptions.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
+                              }`}
+                            >
+                              {activeProduct.versionOptions.map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedVersionId(opt.id);
+                                    setActiveModalImageIdx(0);
+                                  }}
+                                  className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                                    selectedVersionId === opt.id
+                                      ? 'bg-amber-400/15 border-amber-400 text-white'
+                                      : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
+                                  }`}
+                                >
+                                  <span className="text-xs font-bold block">{opt.label}</span>
+                                  {opt.sublabel && (
+                                    <span className="text-[11px] text-neutral-400 block">{opt.sublabel}</span>
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {activeProduct.topOptions && activeProduct.topOptions.length > 0 && (
+                            <div className="space-y-2">
+                              <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
+                                2. Plan de travail :
+                              </span>
+                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                {activeProduct.topOptions.map((opt) => (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedTopId(opt.id);
+                                      setActiveModalImageIdx(0);
+                                    }}
+                                    className={`p-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                      selectedTopId === opt.id
+                                        ? 'bg-amber-400/15 border-amber-400 text-amber-300'
+                                        : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                        {activeVariant?.summary || activeProduct.shortDesc}
+                      </p>
+
+                      {activeProduct.longDesc && (
+                        <p className="text-xs text-neutral-400 leading-relaxed whitespace-pre-line bg-neutral-900/60 border border-neutral-800/80 rounded-xl p-3.5">
+                          {activeProduct.longDesc}
+                        </p>
+                      )}
+
+                      {/* Module breakdown when an equipped tool version or equipped product is selected */}
+                      {(() => {
+                        const modulesList = activeVariant?.moduleDetails ?? activeProduct.moduleDetails;
+                        if (!modulesList || modulesList.length === 0) return null;
+                        return (
+                          <div className="space-y-3">
+                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                              Détail des modules mousse inclus
+                              {activeVariant ? ` (${activeVariant.versionLabel})` : ''} :
+                            </span>
+                            <div className="grid grid-cols-1 gap-2.5">
+                              {modulesList.map((mod) => (
+                                <div
+                                  key={mod.title}
+                                  className="p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 space-y-1.5"
+                                >
+                                  <h4 className="text-xs font-bold text-white">{mod.title}</h4>
+                                  <ul className="space-y-1 text-[11px] text-neutral-300">
+                                    {mod.items.map((line, i) => (
+                                      <li key={i} className="flex items-start gap-1.5">
+                                        <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
+                                        <span>{line}</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      <div className="space-y-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
+                          Caractéristiques communes :
+                        </span>
+                        <ul className="space-y-1.5 text-xs text-neutral-300">
+                          {activeProduct.specs.map((spec, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                              <span>{spec}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {activeProduct.documents && activeProduct.documents.length > 0 && (
+                        <div className="space-y-2 pt-1">
+                          <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
+                            Documents techniques PDF :
+                          </span>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {activeProduct.documents.map((doc) => (
+                              <a
+                                key={doc.url}
+                                href={doc.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-400/50 text-xs text-neutral-200 transition-colors"
+                              >
+                                <span className="flex items-center gap-2 min-w-0">
+                                  <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                                  <span className="truncate font-medium">{doc.label}</span>
+                                </span>
+                                <ExternalLink className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {(() => {
+                        const displayedWeightKg = activeVariant?.weightKg ?? activeProduct.weightKg;
+                        const computedShipping =
+                          displayedWeightKg !== undefined
+                            ? calculateShippingFromProductWeight(displayedWeightKg)
+                            : null;
+                        const modalRelayPrice = computedShipping
+                          ? computedShipping.relayPrice
+                          : activeProduct.shippingRelayPrice;
+                        const modalHomePrice = computedShipping
+                          ? computedShipping.homePrice
+                          : activeProduct.shippingHomePrice;
+                        const modalShippingNote = computedShipping?.isPallet
+                          ? PALLET_SHIPPING_NOTE
+                          : activeProduct.shippingNote;
+
+                        return (
+                          (activeProduct.compatibility ||
+                            displayedWarranty ||
+                            displayedWeightKg !== undefined ||
+                            modalShippingNote ||
+                            modalRelayPrice !== undefined ||
+                            modalHomePrice !== undefined) && (
+                            <div className="pt-2 space-y-1.5 text-xs text-neutral-400">
+                              {activeProduct.compatibility && (
+                                <div>
+                                  <strong className="text-neutral-200">Compatibilité :</strong>{' '}
+                                  {activeProduct.compatibility}
+                                </div>
+                              )}
+                              {displayedWeightKg !== undefined && (
+                                <div>
+                                  <strong className="text-neutral-200">Poids produit :</strong>{' '}
+                                  {formatWeightKg(displayedWeightKg)}
+                                  {activeProduct.weightNote ? ` (${activeProduct.weightNote})` : ''}
+                                  {computedShipping && (
+                                    <span className="text-neutral-500">
+                                      {' '}
+                                      · ~{formatWeightKg(computedShipping.packedWeightKg)} emballé (+10 %)
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              {displayedWarranty && (
+                                <div>
+                                  <strong className="text-neutral-200">Garantie :</strong> {displayedWarranty}
+                                </div>
+                              )}
+                              {(modalShippingNote ||
+                                modalRelayPrice !== undefined ||
+                                modalHomePrice !== undefined) && (
+                                <div className="pt-1 text-neutral-300">
+                                  <strong className="text-neutral-200">Livraison :</strong>{' '}
+                                  <span>Main propre MEL : 0 €</span>
+                                  {modalShippingNote && (
+                                    <span>
+                                      {' · '}
+                                      <strong className="text-amber-300">{modalShippingNote}</strong>
+                                    </span>
+                                  )}
+                                  {modalRelayPrice !== undefined && (
+                                    <span>
+                                      {' · '}Point Relais Mondial Relay :{' '}
+                                      {modalRelayPrice === 0 || displayedPrice >= 150 ? (
+                                        <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
+                                      ) : (
+                                        <strong className="text-amber-300 tabular-nums">
+                                          {formatEuro(modalRelayPrice)}{' '}
+                                          <span className="text-emerald-400 font-normal">
+                                            (offert dès 150 €*)
+                                          </span>
+                                        </strong>
+                                      )}
+                                    </span>
+                                  )}
+                                  {modalHomePrice !== undefined && (
+                                    <span>
+                                      {' · '}À domicile :{' '}
+                                      <strong className="text-amber-300 tabular-nums">
+                                        {formatEuro(modalHomePrice)}
+                                      </strong>
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        );
+                      })()}
+                    </div>
+
+                    {/* Purchase Controls */}
+                    <div className="pt-4 border-t border-neutral-800 flex items-center gap-3">
+                      <div className="flex items-center bg-neutral-900 border border-neutral-800 rounded-xl">
+                        <button
+                          type="button"
+                          onClick={() => setModalQty((q) => Math.max(1, q - 1))}
+                          aria-label="Diminuer la quantité"
+                          className="p-3 text-neutral-400 hover:text-white cursor-pointer"
+                        >
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="px-3 font-mono text-sm font-bold text-white tabular-nums">
+                          {modalQty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setModalQty((q) => q + 1)}
+                          aria-label="Augmenter la quantité"
+                          className="p-3 text-neutral-400 hover:text-white cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const variantWeight = activeVariant?.weightKg ?? activeProduct.weightKg;
+                          const variantShipping =
+                            variantWeight !== undefined
+                              ? calculateShippingFromProductWeight(variantWeight)
+                              : null;
+                          const itemToCart: ToolProduct = activeVariant
+                            ? {
+                                ...activeProduct,
+                                id: `${activeProduct.id}__${activeVariant.id}`,
+                                sku: activeVariant.sku,
+                                name: `${activeProduct.name.replace(' (Personnalisable)', '')} — ${
+                                  activeVariant.topLabel
+                                    ? `${activeVariant.versionLabel} · ${activeVariant.topLabel}`
+                                    : activeVariant.versionLabel
+                                }`,
+                                price: activeVariant.price,
+                                weightKg: variantWeight,
+                                shippingRelayPrice: variantShipping
+                                  ? variantShipping.relayPrice
+                                  : activeProduct.shippingRelayPrice,
+                                shippingHomePrice: variantShipping
+                                  ? variantShipping.homePrice
+                                  : activeProduct.shippingHomePrice,
+                                shippingNote: variantShipping?.isPallet
+                                  ? PALLET_SHIPPING_NOTE
+                                  : activeProduct.shippingNote,
+                                warranty: activeVariant.warranty,
+                                image: activeVariant.image,
+                                images: activeVariant.images,
+                              }
+                            : activeProduct;
+                          addToCart(itemToCart, modalQty);
+                          setActiveProduct(null);
+                          setCartOpen(true);
+                        }}
+                        className="flex-1 py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <ShoppingCart className="w-4 h-4" />
+                        <span>Ajouter à mon panier ({formatEuro(displayedPrice * modalQty)})</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* SLIDE-OVER CART & ORDER REQUEST DRAWER                    */}
+      {/* ========================================================= */}
+      {cartOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-end"
+          onClick={() => setCartOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-neutral-950 border-l border-neutral-800 h-full flex flex-col justify-between overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Drawer Header */}
+            <div className="p-5 border-b border-neutral-800 flex items-center justify-between sticky top-0 bg-neutral-950/95 backdrop-blur-md z-10">
+              <div className="flex items-center gap-2.5">
+                <ShoppingCart className="w-5 h-5 text-amber-400" />
+                <h2 className="font-display font-bold text-base text-white">
+                  Mon panier ({totalItemsInCart})
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCartOpen(false)}
+                aria-label="Fermer le panier"
+                className="p-2 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Drawer Body */}
+            <div className="p-5 flex-1 space-y-6">
+              {orderSubmitted ? (
+                <div className="py-10 text-center space-y-4">
+                  <div className="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
+                    <CheckCircle2 className="w-7 h-7" />
+                  </div>
+                  <h3 className="font-display font-extrabold text-xl text-white">
+                    Demande de commande envoyée !
+                  </h3>
+                  <p className="text-xs text-neutral-300 leading-relaxed">
+                    Merci <strong className="text-white">{orderForm.fullName}</strong>. WAM Auto vous recontacte rapidement au <span className="font-mono text-amber-400">{orderForm.phone}</span> pour confirmer la disponibilité, le paiement sécurisé et la remise/livraison de vos outils.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOrderSubmitted(false);
+                      setCartOpen(false);
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-amber-400 text-neutral-950 font-bold text-xs cursor-pointer"
+                  >
+                    Retour au catalogue
+                  </button>
+                </div>
+              ) : cart.length === 0 ? (
+                <div className="py-16 text-center space-y-3">
+                  <ShoppingBag className="w-10 h-10 text-neutral-700 mx-auto" />
+                  <p className="text-sm font-semibold text-neutral-300">
+                    Votre panier est vide
+                  </p>
+                  <p className="text-xs text-neutral-500 max-w-xs mx-auto">
+                    Parcourez le catalogue et ajoutez les outils souhaités pour commander ou réserver en main propre.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Cart Items */}
+                  <div className="space-y-3">
+                    {cart.map(({ product, quantity }) => (
+                      <div
+                        key={product.id}
+                        className="p-3.5 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-start justify-between gap-3"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <span className="text-[10px] font-bold uppercase text-amber-400 block">
+                            {product.brand} · {product.sku}
+                          </span>
+                          <h4 className="text-xs font-semibold text-white leading-snug">
+                            {product.name}
+                          </h4>
+                          <div className="flex items-center gap-2 pt-1.5">
+                            <div className="inline-flex items-center bg-neutral-950 border border-neutral-800 rounded-lg">
+                              <button
+                                type="button"
+                                onClick={() => updateCartQty(product.id, -1)}
+                                className="p-1.5 text-neutral-400 hover:text-white cursor-pointer"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="px-2.5 font-mono text-xs text-white tabular-nums">
+                                {quantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => updateCartQty(product.id, 1)}
+                                className="p-1.5 text-neutral-400 hover:text-white cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => removeFromCart(product.id)}
+                              aria-label="Supprimer l'article"
+                              className="p-1.5 text-neutral-500 hover:text-red-400 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <span className="font-mono font-bold text-sm text-white tabular-nums block">
+                            {formatEuro(product.price * quantity)}
+                          </span>
+                          {quantity > 1 && (
+                            <span className="text-[10px] text-neutral-500 tabular-nums">
+                              {formatEuro(product.price)} / u.
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Free Point Relais Progress Banner (150 €* threshold) */}
+                  <div
+                    className={`p-3.5 rounded-2xl border space-y-2 ${
+                      qualifiesFreeRelay
+                        ? 'bg-emerald-500/10 border-emerald-500/35'
+                        : 'bg-neutral-900 border-amber-400/25'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2 text-xs">
+                      <Truck
+                        className={`w-4 h-4 shrink-0 mt-0.5 ${
+                          qualifiesFreeRelay ? 'text-emerald-400' : 'text-amber-400'
+                        }`}
+                      />
+                      {rawRelayShippingCost === null ? (
+                        <p className="text-neutral-300 leading-snug">
+                          Point Relais offert dès <strong className="text-white">150 €*</strong> sur les colis ≤ 30 kg emballés (
+                          {totalPackedWeightKg !== null && totalPackedWeightKg > 30
+                            ? `poids total emballé ~${formatWeightKg(totalPackedWeightKg)} → transporteur sur palette`
+                            : 'votre panier nécessite un transporteur sur palette'}
+                          ).
+                        </p>
+                      ) : qualifiesFreeRelay ? (
+                        <p className="text-emerald-300 font-semibold leading-snug">
+                          Livraison Point Relais Mondial Relay OFFERTE débloquée (≥ 150 €*) !
+                        </p>
+                      ) : (
+                        <p className="text-neutral-200 leading-snug">
+                          Plus que{' '}
+                          <strong className="text-amber-300 tabular-nums">
+                            {formatEuro(remainingForFreeRelay)}
+                          </strong>{' '}
+                          pour débloquer le <strong className="text-emerald-400">Point Relais OFFERT</strong> (dès 150 €*).
+                        </p>
+                      )}
+                    </div>
+                    {rawRelayShippingCost !== null && (
+                      <div className="h-1.5 w-full rounded-full bg-neutral-950 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            qualifiesFreeRelay ? 'bg-emerald-400' : 'bg-amber-400'
+                          }`}
+                          style={{
+                            width: `${Math.min(100, Math.round((cartSubtotal / FREE_RELAY_THRESHOLD) * 100))}%`,
+                          }}
+                        />
+                      </div>
+                    )}
+                    {totalProductWeightKg !== null && totalPackedWeightKg !== null && totalProductWeightKg > 0 && (
+                      <p className="text-[11px] text-neutral-400">
+                        Poids panier : <strong className="text-neutral-200">{formatWeightKg(totalProductWeightKg)}</strong>{' '}
+                        · ~<strong className="text-neutral-200">{formatWeightKg(totalPackedWeightKg)}</strong> emballé (+10 %
+                        {cartTierLabel ? ` · tranche ${cartTierLabel}` : isCartPallet ? ' · > 30 kg palette' : ''})
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Delivery Mode */}
+                  <div className="space-y-2.5 pt-2 border-t border-neutral-800">
+                    <span className="text-xs font-bold text-neutral-300 block">
+                      Mode de livraison / réception
+                    </span>
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryMode('relay')}
+                        className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                          deliveryMode === 'relay'
+                            ? 'bg-amber-400/10 border-amber-400 text-white'
+                            : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                        }`}
+                      >
+                        <div>
+                          <strong className="block text-white">Point Relais · Mondial Relay</strong>
+                          <span className="text-[11px] text-neutral-400">
+                            Offert dès 150 €* d’achat (*colis ≤ 30 kg emballés)
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono font-bold tabular-nums shrink-0 ${
+                            qualifiesFreeRelay ? 'text-emerald-400' : 'text-amber-400'
+                          }`}
+                        >
+                          {relayShippingCost !== null
+                            ? relayShippingCost === 0
+                              ? 'OFFERT'
+                              : formatEuro(relayShippingCost)
+                            : 'Sur devis'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryMode('home')}
+                        className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                          deliveryMode === 'home'
+                            ? 'bg-amber-400/10 border-amber-400 text-white'
+                            : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                        }`}
+                      >
+                        <div>
+                          <strong className="block text-white">Livraison à domicile</strong>
+                          <span className="text-[11px] text-neutral-400">
+                            Colis livré directement chez vous
+                          </span>
+                        </div>
+                        <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
+                          {homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setDeliveryMode('pickup')}
+                        className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                          isPickupImpossible
+                            ? deliveryMode === 'pickup'
+                              ? 'bg-red-500/15 border-red-500 text-white'
+                              : 'bg-red-500/5 border-red-500/40 text-neutral-300'
+                            : deliveryMode === 'pickup'
+                              ? 'bg-amber-400/10 border-amber-400 text-white'
+                              : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                        }`}
+                      >
+                        <div>
+                          <strong className="block text-white">Main propre (Métropole Lilloise)</strong>
+                          <span
+                            className={`text-[11px] ${
+                              isPickupImpossible ? 'text-red-400 font-semibold' : 'text-emerald-400'
+                            }`}
+                          >
+                            {isPickupImpossible
+                              ? 'Impossible : ville ou code postal hors MEL'
+                              : 'Remise directe sans frais de port'}
+                          </span>
+                        </div>
+                        <span
+                          className={`font-mono font-bold tabular-nums shrink-0 ${
+                            isPickupImpossible ? 'text-red-400 uppercase text-[11px]' : 'text-emerald-400'
+                          }`}
+                        >
+                          {isPickupImpossible ? 'Impossible' : '0 €'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Subtotal + Discount + Shipping + Total */}
+                  <div className="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-2">
+                    <div className="flex items-center justify-between text-xs text-neutral-400">
+                      <span>Sous-total articles</span>
+                      <span className="font-mono text-neutral-200 tabular-nums">
+                        {formatEuro(cartSubtotal)}
+                      </span>
+                    </div>
+                    {christmasDiscount > 0 && (
+                      <div className="flex items-center justify-between text-xs text-emerald-400 font-semibold">
+                        <span>Offre Noël (-5 % dès 300 €)</span>
+                        <span className="font-mono tabular-nums">
+                          -{formatEuro(christmasDiscount)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between text-xs text-neutral-400">
+                      <span>
+                        Livraison (
+                        {deliveryMode === 'pickup'
+                          ? 'Main propre MEL'
+                          : deliveryMode === 'relay'
+                            ? 'Mondial Relay'
+                            : 'Domicile'}
+                        )
+                      </span>
+                      <span
+                        className={`font-mono tabular-nums ${
+                          selectedShippingCost === 0 ? 'text-emerald-400 font-bold' : 'text-neutral-200'
+                        }`}
+                      >
+                        {selectedShippingCost !== null
+                          ? selectedShippingCost === 0
+                            ? deliveryMode === 'relay'
+                              ? 'OFFERT (≥ 150 €*)'
+                              : '0 €'
+                            : formatEuro(selectedShippingCost)
+                          : 'Sur devis'}
+                      </span>
+                    </div>
+                    <div className="pt-2 border-t border-neutral-800 flex items-center justify-between">
+                      <span className="text-xs font-bold text-white">Total estimé</span>
+                      <span className="font-display font-black text-2xl text-amber-400 tabular-nums">
+                        {selectedShippingCost !== null
+                          ? formatEuro(cartTotal)
+                          : `${formatEuro(cartSubtotal - christmasDiscount)} + port`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Checkout Form */}
+                  <form onSubmit={handleOrderSubmit} className="space-y-3 pt-2 border-t border-neutral-800">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-300">
+                      Valider votre demande de commande
+                    </h3>
+
+                    {orderError && (
+                      <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{orderError}</span>
+                      </div>
+                    )}
+
+                    <input
+                      type="text"
+                      required
+                      placeholder="Nom & Prénom *"
+                      value={orderForm.fullName}
+                      onChange={(e) => setOrderForm({ ...orderForm, fullName: e.target.value })}
+                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="tel"
+                        required
+                        placeholder="Téléphone *"
+                        value={orderForm.phone}
+                        onChange={(e) => setOrderForm({ ...orderForm, phone: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400"
+                      />
+                      <input
+                        type="email"
+                        required
+                        placeholder="Email *"
+                        value={orderForm.email}
+                        onChange={(e) => setOrderForm({ ...orderForm, email: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <input
+                        type="text"
+                        required
+                        placeholder={
+                          deliveryMode === 'relay'
+                            ? 'Ville / Code postal ou Point Relais Mondial Relay *'
+                            : deliveryMode === 'home'
+                              ? 'Adresse complète / Code postal / Ville *'
+                              : 'Ville / Code postal (Métropole Lilloise uniquement) *'
+                        }
+                        value={orderForm.city}
+                        onChange={(e) => {
+                          setOrderForm({ ...orderForm, city: e.target.value });
+                          if (orderError) setOrderError('');
+                        }}
+                        className={`w-full bg-neutral-900 border rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none transition-colors ${
+                          deliveryMode === 'pickup' && isPickupImpossible
+                            ? 'border-red-500 focus:border-red-400'
+                            : deliveryMode === 'pickup' && melCheck.status === 'in_mel'
+                              ? 'border-emerald-500/70 focus:border-emerald-400'
+                              : 'border-neutral-800 focus:border-amber-400'
+                        }`}
+                      />
+
+                      {deliveryMode === 'pickup' && isPickupImpossible && (
+                        <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/40 text-xs text-red-200 space-y-2">
+                          <div className="flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                            <div className="space-y-0.5">
+                              <strong className="block text-red-300">
+                                Impossible — Hors Métropole Lilloise (MEL)
+                              </strong>
+                              <p className="text-[11px] text-red-200/90 leading-relaxed">
+                                {melCheck.message} La remise en main propre (0 €) est uniquement possible dans la MEL.
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setDeliveryMode('relay')}
+                              className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
+                            >
+                              Mondial Relay (
+                              {relayShippingCost !== null
+                                ? relayShippingCost === 0
+                                  ? 'OFFERT'
+                                  : formatEuro(relayShippingCost)
+                                : 'Sur devis'}
+                              )
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeliveryMode('home')}
+                              className="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-[11px] cursor-pointer transition-colors"
+                            >
+                              À domicile ({homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {deliveryMode === 'pickup' && melCheck.status === 'in_mel' && (
+                        <p className="text-[11px] text-emerald-400 flex items-center gap-1.5 px-1">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Commune / CP dans la MEL · Remise en main propre disponible (0 €).</span>
+                        </p>
+                      )}
+                    </div>
+                    <textarea
+                      rows={2}
+                      placeholder="Précision ou question (optionnel)"
+                      value={orderForm.notes}
+                      onChange={(e) => setOrderForm({ ...orderForm, notes: e.target.value })}
+                      className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400 resize-none"
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={isOrdering || (deliveryMode === 'pickup' && isPickupImpossible)}
+                      className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Send className="w-4 h-4" />
+                      <span>
+                        {deliveryMode === 'pickup' && isPickupImpossible
+                          ? 'Main propre impossible (hors MEL)'
+                          : isOrdering
+                            ? 'Envoi en cours...'
+                            : 'Envoyer ma commande'}
+                      </span>
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

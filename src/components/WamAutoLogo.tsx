@@ -21,7 +21,7 @@ export const WamAutoLogo: React.FC<WamAutoLogoProps> = ({
           </span>
         </div>
         <span className="text-[11px] uppercase font-bold tracking-wider text-neutral-400">
-          Diagnostic à domicile · 59
+          Toute mécanique à domicile · 59
         </span>
       </div>
     </div>

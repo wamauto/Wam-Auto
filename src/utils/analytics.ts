@@ -11,7 +11,11 @@ export type AnalyticsEventName =
   | 'phone_call_clicked'
   | 'whatsapp_clicked'
   | 'cookie_consent_accepted'
-  | 'cookie_consent_declined';
+  | 'cookie_consent_declined'
+  | 'tool_added_to_cart'
+  | 'tool_order_submitted'
+  | 'sav_warranty_submitted'
+  | 'specific_tool_request_submitted';
 
 const CONSENT_KEY = 'wam_auto_cookie_consent_v1';
 

@@ -29,10 +29,10 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
           À Propos de WAM Auto
         </span>
         <h1 className="font-display font-extrabold text-4xl sm:text-5xl text-white tracking-tight leading-tight">
-          L’expertise diagnostic automobile directement sur votre pas de porte
+          Toute mécanique, entretien &amp; diagnostic directement sur votre pas de porte
         </h1>
         <p className="text-base text-neutral-300 leading-relaxed">
-          Fondée par un technicien automobile passionné dans le département du Nord, WAM Auto a été créée pour offrir une alternative moderne, transparente et réactive aux concessions et centres auto traditionnels.
+          Fondée par un mécanicien et technicien automobile passionné dans le département du Nord, WAM Auto offre une alternative moderne, transparente et réactive aux concessions : toute mécanique à domicile, diagnostic électronique de pointe et vente d’outillage tous domaines.
         </p>
       </section>
 
@@ -47,10 +47,10 @@ export const AboutView: React.FC<AboutViewProps> = ({ onNavigate }) => {
               Un interlocuteur unique, mécanicien qualifié
             </h2>
             <p className="text-sm text-neutral-300 leading-relaxed">
-              Chez WAM Auto, vous ne parlez pas à un centre d'appels ou à un réceptionnaire pressé : vous échangez directement avec le technicien qui intervient sur votre voiture. Chaque voyant, chaque anomalie moteur ou dysfonctionnement électronique fait l’objet d’une analyse méthodique et rigoureuse.
+              Chez WAM Auto, vous échangez directement avec le technicien mécanicien qui intervient sur votre véhicule. Du diagnostic de panne électronique à la révision complète, en passant par toute mécanique à domicile (freinage, distribution, démarreur, alternateur, trains roulants), chaque intervention est réalisée avec méthode.
             </p>
             <p className="text-sm text-neutral-300 leading-relaxed">
-              Contrairement à un atelier classique qui cherche souvent à vous facturer des pièces de rechange au prix fort, <strong>WAM Auto est 100% indépendant</strong> : notre seul objectif est d’identifier avec précision l’origine exacte de votre panne, sans aucun conflit d’intérêt.
+              Contrairement à un atelier classique aux tarifs opaques, <strong>WAM Auto fonctionne en toute transparence</strong> : tarif de main-d’œuvre clair affiché à l’avance, possibilité de fournir vos pièces ou commande sécurisée avec garantie 100% contre toute erreur de référence.
             </p>
           </div>
 

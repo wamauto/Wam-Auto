@@ -4,21 +4,23 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { PageView, ServiceTierId } from './types';
+import { PageView, ServiceTierId, ToolCartItem } from './types';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
 import { AboutView } from './views/AboutView';
 import { ServicesView } from './views/ServicesView';
 import { EntretienView } from './views/EntretienView';
+import { OutillageView } from './views/OutillageView';
 import { ContactView } from './views/ContactView';
 import { RgpdView } from './views/RgpdView';
 import { CguView } from './views/CguView';
 import { NotFoundView } from './views/NotFoundView';
 import { CookieBanner } from './components/CookieBanner';
+import { FestiveSnowOverlay, FestiveGarlandBar } from './components/FestiveDecor';
 import { COMPANY_INFO } from './data/servicesData';
 import { trackEvent } from './utils/analytics';
-import { Phone, CalendarCheck } from 'lucide-react';
+import { Phone, CalendarCheck, Gift, ArrowRight, TreePine } from 'lucide-react';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<PageView>('home');
@@ -29,6 +31,11 @@ export default function App() {
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>('09:00');
   const [selectedMaintenanceItems, setSelectedMaintenanceItems] = useState<string[]>([]);
   const [customRequestNote, setCustomRequestNote] = useState<string>('');
+  const [cart, setCart] = useState<ToolCartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [outillageScrollTarget, setOutillageScrollTarget] = useState<string | null>(null);
+
+  const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
   useEffect(() => {
     trackEvent('page_view', { page: currentPage });
@@ -55,28 +62,61 @@ export default function App() {
   };
 
   const navigateTo = (page: PageView) => {
+    setOutillageScrollTarget(null);
     setCurrentPage(page);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const navigateToOutillageSection = (sectionId: string) => {
+    setOutillageScrollTarget(sectionId);
+    setCurrentPage('outillage');
+  };
+
+  const handleOpenGlobalCart = () => {
+    setOutillageScrollTarget(null);
+    setCurrentPage('outillage');
+    setCartOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#070709] text-neutral-100 selection:bg-amber-400 selection:text-neutral-950 font-sans">
-      {/* Top Banner Notice */}
-      <div className="bg-neutral-900 border-b border-neutral-800 text-[11px] text-neutral-300 py-1.5 px-4 text-center">
-        <span className="inline-flex items-center gap-2 flex-wrap justify-center">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-          <span className="font-semibold text-amber-300">Nouveau : Diagnostics & Révisions d'Entretien à domicile</span>
-          <span aria-hidden="true" className="text-neutral-600">·</span>
-          <span>Intervention <strong>7j/7 du Lundi au Dimanche</strong> dans les <strong>Hauts-de-France</strong></span>
-          <span aria-hidden="true" className="text-neutral-600">·</span>
-          <span className="text-emerald-400 font-semibold">Déplacement OFFERT sur la Métropole Lilloise</span>
-          <span aria-hidden="true" className="text-neutral-600">·</span>
-          <span>RDV rapide au <strong>{COMPANY_INFO.phoneFormatted}</strong></span>
-        </span>
+    <div className="min-h-screen flex flex-col bg-[#070709] text-neutral-100 selection:bg-amber-400 selection:text-neutral-950 font-sans relative">
+      <FestiveSnowOverlay />
+      {/* Top Banner Notice — Offres de Noël & Livraison Point Relais Offerte dès 150 €* */}
+      <div className="bg-gradient-to-r from-[#1a0b0e] via-[#131815] to-[#1a0b0e] border-b border-amber-400/35 text-[11px] text-neutral-100 py-2 px-4 text-center relative z-30">
+        <div className="max-w-7xl mx-auto flex items-center justify-center gap-x-2.5 gap-y-1 flex-wrap">
+          <span className="inline-flex items-center gap-1.5 font-bold text-amber-300">
+            <TreePine className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <Gift className="w-3.5 h-3.5 text-red-400 shrink-0" />
+            <span>Spécial Noël WAM Auto : 10 Packs jusqu’à -69 € &amp; -5 % dès 300 €</span>
+          </span>
+          <span aria-hidden="true" className="text-neutral-600 hidden sm:inline">·</span>
+          <span className="text-emerald-400 font-bold">
+            Point Relais OFFERTE dès 150 €* d’achat
+          </span>
+          <span aria-hidden="true" className="text-neutral-600 hidden md:inline">·</span>
+          <span className="text-neutral-300 hidden md:inline">
+            Cartes cadeaux virtuelles 25 / 50 / 100 €
+          </span>
+          <button
+            type="button"
+            onClick={() => navigateToOutillageSection('offres-noel')}
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>Profiter des offres de Noël</span>
+            <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
       </div>
 
       {/* Primary Top Navigation adhering to 3-Zone Contract */}
-      <Header currentPage={currentPage} onNavigate={navigateTo} />
+      <Header
+        currentPage={currentPage}
+        onNavigate={navigateTo}
+        cartCount={totalCartItems}
+        onOpenCart={handleOpenGlobalCart}
+      />
+      <FestiveGarlandBar className="bg-neutral-950/90 border-b border-emerald-500/15 relative z-30" />
 
       {/* Active Page View */}
       <main className="flex-1">
@@ -84,6 +124,7 @@ export default function App() {
           <HomeView
             onNavigate={navigateTo}
             onSelectService={handleSelectService}
+            onOpenChristmasOffers={() => navigateToOutillageSection('offres-noel')}
           />
         )}
 
@@ -102,6 +143,18 @@ export default function App() {
           <EntretienView
             onNavigate={navigateTo}
             onBookMaintenance={handleBookMaintenance}
+          />
+        )}
+
+        {currentPage === 'outillage' && (
+          <OutillageView
+            onNavigate={navigateTo}
+            cart={cart}
+            setCart={setCart}
+            cartOpen={cartOpen}
+            setCartOpen={setCartOpen}
+            initialScrollTarget={outillageScrollTarget}
+            onClearScrollTarget={() => setOutillageScrollTarget(null)}
           />
         )}
 

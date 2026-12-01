@@ -23,7 +23,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <WamAutoLogo size={48} showText={true} />
             </div>
             <p className="text-sm text-neutral-400 leading-relaxed max-w-sm">
-              Entreprise individuelle de diagnostic électronique automobile à domicile dans le Nord et toute la région Hauts-de-France. Intervention rapide sur véhicules thermiques, hybrides et 100% électriques.
+              Entreprise de diagnostic électronique, entretien et toute mécanique automobile à domicile dans le Nord et les Hauts-de-France, complétée par la vente d’outillage tous domaines. Intervention sur véhicules thermiques, hybrides et 100% électriques.
             </p>
             <div className="pt-1">
               <span className="text-xs uppercase tracking-wider font-semibold text-neutral-300 block mb-2">
@@ -42,7 +42,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <li>
                 <button 
                   onClick={() => { onNavigate('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="hover:text-amber-400 transition-colors text-left"
+                  className="hover:text-amber-400 transition-colors text-left cursor-pointer"
                 >
                   Accueil
                 </button>
@@ -50,7 +50,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <li>
                 <button 
                   onClick={() => { onNavigate('services'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="hover:text-amber-400 transition-colors text-left"
+                  className="hover:text-amber-400 transition-colors text-left cursor-pointer"
                 >
                   Diagnostics Électroniques
                 </button>
@@ -58,16 +58,24 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <li>
                 <button 
                   onClick={() => { onNavigate('entretien'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="hover:text-amber-400 transition-colors text-left text-amber-400/90 font-medium flex items-center gap-1.5"
+                  className="hover:text-amber-400 transition-colors text-left cursor-pointer"
                 >
-                  <span>Entretien & Révision</span>
+                  Mécanique &amp; Révision
+                </button>
+              </li>
+              <li>
+                <button 
+                  onClick={() => { onNavigate('outillage'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  className="hover:text-amber-400 transition-colors text-left text-amber-400/90 font-medium flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Vente d’Outillage</span>
                   <span className="text-[9px] bg-amber-400 text-neutral-950 font-bold px-1 rounded">Nouveau</span>
                 </button>
               </li>
               <li>
                 <button 
                   onClick={() => { onNavigate('about'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="hover:text-amber-400 transition-colors text-left"
+                  className="hover:text-amber-400 transition-colors text-left cursor-pointer"
                 >
                   À propos du technicien
                 </button>

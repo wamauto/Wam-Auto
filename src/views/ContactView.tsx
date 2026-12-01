@@ -224,7 +224,7 @@ export const ContactView: React.FC<ContactViewProps> = ({
           Demande d'intervention à domicile
         </h1>
         <p className="text-sm text-neutral-300">
-          Complétez le formulaire ci-dessous pour convenir d’un créneau. Le technicien WAM Auto vous répond ou vous rappelle sous 2 heures.
+          Diagnostic électronique, révision ou <strong className="text-white">toute mécanique à domicile</strong> : complétez le formulaire ci-dessous pour convenir d’un créneau. Le technicien WAM Auto vous répond ou vous rappelle sous 2 heures.
         </p>
       </div>
 

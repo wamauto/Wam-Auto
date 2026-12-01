@@ -86,7 +86,7 @@ export const QuickSelector: React.FC<QuickSelectorProps> = ({ onSelectAndBook })
               <option value="complet">Diagnostic Complet — 50€ (Recommandé)</option>
               <option value="premium">Diagnostic Premium / Pré-achat — 80€</option>
               <option value="entretien-complet">Entretien Complet (Vidange + Filtres) — 90€</option>
-              <option value="autre">Autre révision / Demande sur mesure (Devis)</option>
+              <option value="autre">Toute mécanique à domicile / Sur mesure (Devis)</option>
             </select>
           </div>
 

@@ -1,4 +1,4 @@
-export type PageView = 'home' | 'about' | 'services' | 'entretien' | 'contact' | 'cgu' | 'rgpd' | '404';
+export type PageView = 'home' | 'about' | 'services' | 'entretien' | 'outillage' | 'contact' | 'cgu' | 'rgpd' | '404';
 
 export type ServiceTierId = 'express' | 'complet' | 'premium' | 'entretien-complet' | 'autre';
 
@@ -36,6 +36,80 @@ export interface MaintenanceServiceItem {
   description?: string;
   badge?: string;
 }
+
+export type ToolDomain =
+  | 'Rangement & servantes'
+  | 'Coffrets & outillage'
+  | 'Levage & équipement d’atelier'
+  | 'Pneumatique & compresseurs'
+  | 'Électroportatif & consommables'
+  | 'Batterie : chargeurs & boosters'
+  | 'Éclairage'
+  | 'Soudage'
+  | 'Électricité & groupes électrogènes'
+  | 'Chauffage d’atelier'
+  | 'Nettoyage'
+  | 'Fluides : vidange, gasoil, AdBlue'
+  | 'Équipement véhicule'
+  | (string & {});
+
+export interface ToolProduct {
+  id: string;
+  sku: string;
+  name: string;
+  brand: string;
+  productType: string;
+  domain: ToolDomain;
+  price: number;
+  originalPrice?: number;
+  inStock: boolean;
+  stockLabel?: string;
+  image?: string;
+  images?: string[];
+  imageFit?: 'cover' | 'contain';
+  svgIconKey?: 'wrench' | 'scanner' | 'gauge' | 'brake' | 'battery' | 'jack';
+  shortDesc: string;
+  longDesc?: string;
+  specs: string[];
+  documents?: { label: string; url: string }[];
+  compatibility?: string;
+  warranty?: string;
+  weightKg?: number;
+  weightNote?: string;
+  shippingRelayPrice?: number;
+  shippingHomePrice?: number;
+  shippingNote?: string;
+  featured?: boolean;
+  isPack?: boolean;
+  moduleDetails?: { title: string; items: string[] }[];
+  variants?: ToolProductVariant[];
+  versionOptionLabel?: string;
+  versionOptions?: { id: string; label: string; sublabel?: string }[];
+  topOptions?: { id: string; label: string }[];
+}
+
+export interface ToolProductVariant {
+  id: string;
+  sku: string;
+  versionId: string;
+  versionLabel: string;
+  topId?: string;
+  topLabel?: string;
+  price: number;
+  weightKg?: number;
+  warranty: string;
+  image: string;
+  images: string[];
+  summary?: string;
+  moduleDetails?: { title: string; items: string[] }[];
+}
+
+export interface ToolCartItem {
+  product: ToolProduct;
+  quantity: number;
+}
+
+export type ToolDeliveryMode = 'pickup' | 'relay' | 'home';
 
 export interface ContactFormData {
   fullName: string;

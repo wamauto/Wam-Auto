@@ -91,10 +91,10 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onNavigate, onSelect
               </span>
               <div>
                 <strong className="text-xs sm:text-sm text-white block">
-                  Besoin également d’une révision, vidange ou plaquettes de frein ?
+                  Besoin d’une révision, d’un entretien ou de toute mécanique à domicile ?
                 </strong>
                 <span className="text-xs text-neutral-400">
-                  Nous réalisons aussi l'entretien mécanique léger à domicile (dès 30€, pack complet dès 90€).
+                  Nous réalisons également toute mécanique à domicile (vidange, freinage, distribution, embrayage, alternateur, révision dès 30€).
                 </span>
               </div>
             </div>
