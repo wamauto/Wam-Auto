@@ -16,10 +16,14 @@ export const TOOL_DOMAINS: ToolDomain[] = [
   'Nettoyage',
   'Fluides : vidange, gasoil, AdBlue',
   'Équipement véhicule',
+  'EPI & vêtements de travail',
+  'Signalisation & éclairage véhicule',
+  'Jardin, hiver & extérieur',
+  'Produits techniques & aérosols',
 ];
 
 /**
- * Catalogue d'outillage multi-domaines WAM Auto (302 fiches PDF + Packs).
+ * Catalogue d'outillage multi-domaines WAM Auto (503 fiches PDF + Packs).
  * Tous les filtres (Marque, Type de produit, Domaine, Prix, Disponibilité, Recherche)
  * sont calculés dynamiquement à partir des produits ci-dessous.
  */
@@ -58,7 +62,7 @@ const FEATURED_CURATED_TOOLS: ToolProduct[] = [
     name: 'Gyrophare LED DOUBLE FLASH 12/24V',
     brand: 'SODIFLASH',
     productType: 'Gyrophare LED',
-    domain: 'Équipement véhicule',
+    domain: 'Signalisation & éclairage véhicule',
     price: 22.9,
     inStock: true,
     stockLabel: 'En stock · Disponible',

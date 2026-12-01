@@ -3,6 +3,8 @@ import { PageView, ServiceTierId } from '../types';
 import { QuickSelector } from '../components/QuickSelector';
 import { SocialLinks } from '../components/SocialLinks';
 import { SERVICES_LIST, ADVANTAGES, COVERAGE_ZONES, TESTIMONIALS, FAQ_ITEMS, COMPANY_INFO } from '../data/servicesData';
+import { TOOLS_CATALOG } from '../data/toolsData';
+import { PDF_NOEL_PACKS } from '../data/pdfPacksData';
 import { 
   CheckCircle2, 
   Phone, 
@@ -654,14 +656,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 Offrez la Qualité Pro : <span className="text-gold-gradient">Opération Noël WAM Auto</span>
               </h2>
               <p className="text-sm text-neutral-300 leading-relaxed max-w-2xl">
-                Équipez vos proches ou votre atelier parmi <strong className="text-white">311 références</strong> de mécanique, électroportatif, éclairage, rangement et chauffage — avec <strong className="text-emerald-400">livraison Point Relais offerte dès 150 €*</strong> et <strong className="text-amber-300">10 Packs de Noël</strong> jusqu’à <strong className="text-white">69 € d’économie</strong>.
+                Équipez vos proches ou votre atelier parmi <strong className="text-white">{TOOLS_CATALOG.length} références</strong> de mécanique, électroportatif, éclairage, rangement, EPI, signalisation, jardin/hiver et aérosols — avec <strong className="text-emerald-400">livraison Point Relais offerte dès 150 €*</strong> et <strong className="text-amber-300">{PDF_NOEL_PACKS.length} Packs de Noël</strong> jusqu’à <strong className="text-white">69 € d’économie</strong>.
               </p>
             </div>
 
             {/* Structured Offer Grid (no clutter pills) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3.5 rounded-2xl bg-neutral-950/85 border border-red-500/25 space-y-1">
-                <span className="text-[11px] font-mono uppercase text-red-400 block">10 Packs Noël</span>
+                <span className="text-[11px] font-mono uppercase text-red-400 block">{PDF_NOEL_PACKS.length} Packs Noël</span>
                 <strong className="text-sm font-bold text-white block tabular-nums">Jusqu’à -69 €</strong>
                 <span className="text-[11px] text-neutral-400 block">Et -5 % dès 300 € d’achat</span>
               </div>
@@ -703,7 +705,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 border border-neutral-700 text-neutral-200 font-semibold text-xs transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <ShoppingBag className="w-4 h-4 text-amber-400" />
-                  <span>Tout le catalogue (311 outils)</span>
+                  <span>Tout le catalogue ({TOOLS_CATALOG.length} références)</span>
                 </button>
               </div>
               <p className="text-[11px] text-neutral-400">

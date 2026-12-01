@@ -51,6 +51,10 @@ export type ToolDomain =
   | 'Nettoyage'
   | 'Fluides : vidange, gasoil, AdBlue'
   | 'Équipement véhicule'
+  | 'EPI & vêtements de travail'
+  | 'Signalisation & éclairage véhicule'
+  | 'Jardin, hiver & extérieur'
+  | 'Produits techniques & aérosols'
   | (string & {});
 
 export interface ToolProduct {

@@ -129,6 +129,13 @@ export function calculateCartShipping(
     };
   }
 
+  const hasExplicitPalletItem = cart.some(
+    (item) =>
+      item.product.shippingRelayPrice === undefined &&
+      item.product.shippingHomePrice === undefined &&
+      Boolean(item.product.shippingNote?.toLowerCase().includes('palette'))
+  );
+
   const allHaveWeight = cart.every(
     (item) => typeof item.product.weightKg === 'number' && item.product.weightKg > 0
   );
@@ -138,7 +145,9 @@ export function calculateCartShipping(
       cart.reduce((sum, item) => sum + (item.product.weightKg as number) * item.quantity, 0)
     );
     const totalPackedWeightKg = roundWeightKg(totalProductWeightKg * PACKAGING_MULTIPLIER);
-    const tier = calculateShippingFromPackedWeight(totalPackedWeightKg);
+    const tier = hasExplicitPalletItem
+      ? null
+      : calculateShippingFromPackedWeight(totalPackedWeightKg);
 
     if (!tier) {
       return {

@@ -1050,10 +1050,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 Jusqu’à -69 €
               </span>
               <h3 className="font-display font-bold text-sm text-white">
-                10 Packs de Noël
+                {packProducts.length} Packs de Noël
               </h3>
               <p className="text-xs text-neutral-400 leading-relaxed">
-                Lots prêts à offrir : démarrage hiver, éclairage, perçage, soudure, vidange...
+                Lots prêts à offrir : démarrage hiver, EPI, signalisation, déneigement, soudure, vidange...
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 group-hover:translate-x-0.5 transition-transform">
@@ -1074,13 +1074,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
           >
             <div className="space-y-1">
               <span className="text-[11px] font-mono uppercase text-amber-400 block">
-                Dès 10,90 €
+                Dès 2,90 €
               </span>
               <h3 className="font-display font-bold text-sm text-white">
                 Idées cadeaux &lt; 30 € &amp; &lt; 60 €
               </h3>
               <p className="text-xs text-neutral-400 leading-relaxed">
-                Lampes LED, jerricans, pinces, clés, raccords rapides et consommables d’atelier.
+                Bonnet LED, gants, lampes, essuie-glaces, aérosols Karzhan &amp; WD-40, ampoules Osram...
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1195,7 +1195,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
           >
             <Gift className="w-3.5 h-3.5" />
-            <span>Explorer les 10 Packs de Noël</span>
+            <span>Explorer les {packProducts.length} Packs de Noël</span>
           </button>
         </div>
 

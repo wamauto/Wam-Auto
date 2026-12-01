@@ -61,7 +61,7 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
             Packs de Noël &amp; Lots Prêts à l’Emploi
           </h2>
           <p className="text-xs sm:text-sm text-neutral-300 max-w-2xl">
-            10 ensembles complets pensés pour l’hiver et l’atelier, regroupés à tarif préférentiel jusqu’à <strong className="text-amber-300">69 € d’économie</strong> par rapport à l’achat à l’unité.
+            {packs.length} ensembles complets pensés pour l’hiver et l’atelier, regroupés à tarif préférentiel jusqu’à <strong className="text-amber-300">69 € d’économie</strong> par rapport à l’achat à l’unité.
           </p>
         </div>
 
