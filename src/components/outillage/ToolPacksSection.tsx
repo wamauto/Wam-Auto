@@ -13,6 +13,7 @@ import {
   TreePine,
 } from 'lucide-react';
 import { FestiveCornerOrnament, FestiveGarlandBar } from '../FestiveDecor';
+import { PackVisual } from './PackVisual';
 
 interface ToolPacksSectionProps {
   packs: ToolProduct[];
@@ -98,14 +99,18 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
               {/* Left Gallery Showcase */}
               <div
                 onClick={() => onViewProduct(pack, 0)}
-                className={`lg:col-span-5 cursor-pointer flex flex-col justify-between p-5 ${
-                  showImage && pack.imageFit === 'contain'
+                className={`lg:col-span-5 cursor-pointer flex flex-col justify-between p-4 sm:p-5 ${
+                  pack.isPack || (showImage && pack.imageFit === 'contain')
                     ? 'bg-white'
                     : 'bg-[#121318]'
                 }`}
               >
                 <div className="flex-1 flex items-center justify-center min-h-[220px] sm:min-h-[260px]">
-                  {showImage ? (
+                  {pack.isPack ? (
+                    <div className="w-full max-w-[320px] sm:max-w-[340px] mx-auto">
+                      <PackVisual pack={pack} />
+                    </div>
+                  ) : showImage ? (
                     <img
                       src={pack.image}
                       alt={`${pack.name} - ${pack.brand}`}
@@ -124,16 +129,26 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                   )}
                 </div>
 
-                {gallery.length > 1 && (
+                {((pack.isPack && gallery.length > 0) || (!pack.isPack && gallery.length > 1)) && (
                   <div
                     className="grid grid-cols-4 gap-2 pt-3 mt-3 border-t border-neutral-200/80"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    {gallery.slice(0, 4).map((imgUrl, idx) => (
+                    {pack.isPack && (
+                      <button
+                        type="button"
+                        onClick={() => onViewProduct(pack, 0)}
+                        aria-label={`Visuel principal du pack ${pack.name}`}
+                        className="aspect-square rounded-lg border-2 border-amber-500 p-0.5 bg-white overflow-hidden cursor-pointer transition-colors"
+                      >
+                        <PackVisual pack={pack} compact />
+                      </button>
+                    )}
+                    {(pack.isPack ? gallery.slice(0, 3) : gallery.slice(0, 4)).map((imgUrl, idx) => (
                       <button
                         key={imgUrl}
                         type="button"
-                        onClick={() => onViewProduct(pack, idx)}
+                        onClick={() => onViewProduct(pack, pack.isPack ? idx + 1 : idx)}
                         aria-label={`Aperçu ${idx + 1} de ${pack.name}`}
                         className="aspect-square rounded-lg border border-neutral-200 hover:border-amber-500 p-1 bg-white overflow-hidden cursor-pointer transition-colors"
                       >

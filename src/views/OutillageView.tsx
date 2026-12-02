@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { PageView, ToolProduct, ToolCartItem, ToolDeliveryMode } from '../types';
-import { TOOLS_CATALOG, TOOL_DOMAINS } from '../data/toolsData';
-import { PDF_NOEL_PACKS } from '../data/pdfPacksData';
+import { TOOLS_CATALOG, TOOL_DOMAINS, NOEL_PACKS_CATALOG } from '../data/toolsData';
 import { COMPANY_INFO } from '../data/servicesData';
 import { trackEvent } from '../utils/analytics';
 import { checkMelLocation } from '../utils/melValidation';
@@ -52,6 +51,7 @@ import { FestiveCornerOrnament, FestiveGarlandBar } from '../components/FestiveD
 import { ToolPacksSection } from '../components/outillage/ToolPacksSection';
 import { ToolSavSection } from '../components/outillage/ToolSavSection';
 import { SpecificToolRequestSection } from '../components/outillage/SpecificToolRequestSection';
+import { PackVisual } from '../components/outillage/PackVisual';
 
 interface OutillageViewProps {
   onNavigate: (page: PageView) => void;
@@ -882,10 +882,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               <div className="flex items-center gap-3 min-w-0">
                                 <div
                                   className={`w-11 h-11 rounded-lg border border-neutral-800 overflow-hidden shrink-0 flex items-center justify-center ${
-                                    hasImg ? 'bg-white' : 'bg-[#121318]'
+                                    item.isPack || hasImg ? 'bg-white' : 'bg-[#121318]'
                                   }`}
                                 >
-                                  {hasImg ? (
+                                  {item.isPack ? (
+                                    <div className="w-full h-full p-0.5 flex items-center justify-center">
+                                      <PackVisual pack={item} compact />
+                                    </div>
+                                  ) : hasImg ? (
                                     <img
                                       src={item.image}
                                       alt={item.name}
@@ -960,14 +964,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 <Gift className="w-3.5 h-3.5" />
                 <span>Offres de Noël (-5 % &amp; Relais 0 €)</span>
               </button>
-              {PDF_NOEL_PACKS.length > 0 && (
+              {NOEL_PACKS_CATALOG.length > 0 && (
                 <button
                   type="button"
                   onClick={() => scrollToSection('packs-lots')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-amber-400/40 text-xs font-semibold text-amber-300 cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <Package className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Packs de Noël ({PDF_NOEL_PACKS.length})</span>
+                  <span>Packs de Noël ({NOEL_PACKS_CATALOG.length})</span>
                 </button>
               )}
               <button
@@ -1060,7 +1064,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 Jusqu’à -69 €
               </span>
               <h3 className="font-display font-bold text-sm text-white">
-                {PDF_NOEL_PACKS.length} Packs de Noël
+                {NOEL_PACKS_CATALOG.length} Packs de Noël
               </h3>
               <p className="text-xs text-neutral-400 leading-relaxed">
                 Lots prêts à offrir : démarrage hiver, EPI, signalisation, déneigement, soudure, vidange...
@@ -1205,7 +1209,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
           >
             <Gift className="w-3.5 h-3.5" />
-            <span>Explorer les {PDF_NOEL_PACKS.length} Packs de Noël</span>
+            <span>Explorer les {NOEL_PACKS_CATALOG.length} Packs de Noël</span>
           </button>
         </div>
 
@@ -1216,7 +1220,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
       {/* 1B. Featured Packs & Lots Spotlight */}
       <ToolPacksSection
-        packs={PDF_NOEL_PACKS}
+        packs={NOEL_PACKS_CATALOG}
         justAddedId={justAddedId}
         failedImages={failedImages}
         onImageError={(id) => setFailedImages((prev) => ({ ...prev, [id]: true }))}
@@ -1539,13 +1543,19 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     {/* 4:3 Image / Studio Card */}
                     <div
                       onClick={() => openProductModal(product, 0)}
-                      className={`aspect-[4/3] w-full overflow-hidden cursor-pointer relative ${
-                        showImage && product.imageFit === 'contain'
-                          ? 'bg-white p-3'
-                          : 'bg-[#121318]'
+                      className={`aspect-[4/3] w-full overflow-hidden cursor-pointer relative flex items-center justify-center ${
+                        product.isPack
+                          ? 'bg-white p-2 sm:p-2.5'
+                          : showImage && product.imageFit === 'contain'
+                            ? 'bg-white p-3'
+                            : 'bg-[#121318]'
                       }`}
                     >
-                      {showImage ? (
+                      {product.isPack ? (
+                        <div className="h-full aspect-square mx-auto group-hover:scale-103 transition-transform duration-300">
+                          <PackVisual pack={product} />
+                        </div>
+                      ) : showImage ? (
                         <img
                           src={product.image}
                           alt={`${product.name} - ${product.brand}`}
@@ -1801,7 +1811,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {(() => {
-              const gallery =
+              const isPackModal = Boolean(activeProduct.isPack);
+              const existingGallery =
                 activeVariant && activeVariant.images.length > 0
                   ? activeVariant.images
                   : activeProduct.images && activeProduct.images.length > 0
@@ -1809,8 +1820,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     : activeProduct.image
                       ? [activeProduct.image]
                       : [];
-              const safeImgIdx = Math.min(activeModalImageIdx, Math.max(0, gallery.length - 1));
-              const currentImg = gallery[safeImgIdx] || activeVariant?.image || activeProduct.image;
+              const totalSlides = isPackModal ? 1 + existingGallery.length : existingGallery.length;
+              const safeImgIdx = Math.min(activeModalImageIdx, Math.max(0, totalSlides - 1));
+              const currentImg = isPackModal
+                ? safeImgIdx > 0
+                  ? existingGallery[safeImgIdx - 1]
+                  : null
+                : existingGallery[safeImgIdx] || activeVariant?.image || activeProduct.image;
+              const showingPackVisual = isPackModal && safeImgIdx === 0;
               const displayedSku = activeVariant ? activeVariant.sku : activeProduct.sku;
               const displayedPrice = activeVariant ? activeVariant.price : activeProduct.price;
               const displayedWarranty = activeVariant ? activeVariant.warranty : activeProduct.warranty;
@@ -1820,13 +1837,18 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                   {/* Left Image & Gallery */}
                   <div
                     className={`md:col-span-5 flex flex-col justify-between relative ${
-                      currentImg && !failedImages[activeProduct.id] && activeProduct.imageFit === 'contain'
-                        ? 'bg-white p-5'
+                      showingPackVisual ||
+                      (currentImg && !failedImages[activeProduct.id] && activeProduct.imageFit === 'contain')
+                        ? 'bg-white p-4 sm:p-5'
                         : 'bg-[#121318]'
                     }`}
                   >
                     <div className="flex-1 flex items-center justify-center min-h-[260px] md:min-h-[340px]">
-                      {currentImg && !failedImages[activeProduct.id] ? (
+                      {showingPackVisual ? (
+                        <div className="w-full max-w-[330px] sm:max-w-[360px] mx-auto">
+                          <PackVisual pack={activeProduct} />
+                        </div>
+                      ) : currentImg && !failedImages[activeProduct.id] ? (
                         <img
                           src={currentImg}
                           alt={activeProduct.name}
@@ -1845,26 +1867,45 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       )}
                     </div>
 
-                    {gallery.length > 1 && (
+                    {((isPackModal && existingGallery.length > 0) ||
+                      (!isPackModal && existingGallery.length > 1)) && (
                       <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-neutral-200/80 mt-3">
-                        {gallery.map((imgUrl, idx) => (
+                        {isPackModal && (
                           <button
-                            key={`${imgUrl}-${idx}`}
                             type="button"
-                            onClick={() => setActiveModalImageIdx(idx)}
-                            className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-1 bg-white cursor-pointer transition-all ${
-                              safeImgIdx === idx
+                            onClick={() => setActiveModalImageIdx(0)}
+                            aria-label={`Visuel principal du pack ${activeProduct.name}`}
+                            className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-0.5 bg-white cursor-pointer transition-all ${
+                              safeImgIdx === 0
                                 ? 'border-amber-500 ring-2 ring-amber-400/30'
                                 : 'border-neutral-200 opacity-70 hover:opacity-100'
                             }`}
                           >
-                            <img
-                              src={imgUrl}
-                              alt={`${activeProduct.name} vue ${idx + 1}`}
-                              className="w-full h-full object-contain"
-                            />
+                            <PackVisual pack={activeProduct} compact />
                           </button>
-                        ))}
+                        )}
+                        {existingGallery.map((imgUrl, idx) => {
+                          const targetIdx = isPackModal ? idx + 1 : idx;
+                          return (
+                            <button
+                              key={`${imgUrl}-${idx}`}
+                              type="button"
+                              onClick={() => setActiveModalImageIdx(targetIdx)}
+                              className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-1 bg-white cursor-pointer transition-all ${
+                                safeImgIdx === targetIdx
+                                  ? 'border-amber-500 ring-2 ring-amber-400/30'
+                                  : 'border-neutral-200 opacity-70 hover:opacity-100'
+                              }`}
+                            >
+                              <img
+                                src={imgUrl}
+                                alt={`${activeProduct.name} vue ${idx + 1}`}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-contain"
+                              />
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -2038,7 +2079,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       {activeProduct.documents && activeProduct.documents.length > 0 && (
                         <div className="space-y-2 pt-1">
                           <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
-                            Documents techniques PDF :
+                            Documents à télécharger
                           </span>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             {activeProduct.documents.map((doc) => (

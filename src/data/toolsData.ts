@@ -1,7 +1,8 @@
-import { ToolProduct, ToolDomain } from '../types';
+import { ToolProduct, ToolDomain, ToolDocument } from '../types';
 import { PDF_EXTRA_CATALOG } from './pdfCatalogData';
 import { PDF_NOEL_PACKS } from './pdfPacksData';
 import { SODISE_IMG_BASE, SODISE_IMAGES } from './sodiseImages';
+import { SODISE_DOC_BASE, SODISE_DOCS } from './sodiseDocs';
 
 export const TOOL_DOMAINS: ToolDomain[] = [
   'Rangement & servantes',
@@ -966,12 +967,84 @@ const FEATURED_CURATED_TOOLS: ToolProduct[] = [
   },
 ];
 
+const DOC_CODE_LABELS: Record<string, string> = {
+  F: 'Fiche produit',
+  N: "Notice d'utilisation",
+  D: 'Déclaration de conformité',
+  S: 'Fiche de données de sécurité',
+  A: 'Document technique',
+};
+
+const PACK_REF_ALIASES: Record<string, string> = {
+  'Coffret 26 pcs': '71946',
+};
+
+export const extractProductRef = (sku: string): string =>
+  sku.replace(/^Réf\.\s*/i, '').replace(/\s+/g, '');
+
+export const extractPackRefs = (sku: string): string[] => {
+  const cleaned = sku
+    .replace(/^Pack\s*Réf\.\s*/i, '')
+    .replace(/^Réf\.\s*/i, '');
+  return cleaned
+    .split('+')
+    .map((part) => {
+      const trimmed = part.trim();
+      return PACK_REF_ALIASES[trimmed] || trimmed.replace(/\s+/g, '');
+    })
+    .filter(Boolean);
+};
+
+const buildSodiseDocsForRef = (refKey: string, prefixWithRef = false): ToolDocument[] => {
+  const raw = SODISE_DOCS[refKey];
+  if (!raw) return [];
+
+  const entries = raw
+    .split(',')
+    .map((entry) => entry.trim().split(':'))
+    .filter((parts): parts is [string, string] => parts.length === 2 && Boolean(parts[0]) && Boolean(parts[1]));
+
+  const seenPerCode: Record<string, number> = {};
+
+  return entries.map(([code, id]) => {
+    const baseLabel = DOC_CODE_LABELS[code] || 'Document technique';
+    const nextIdx = (seenPerCode[code] || 0) + 1;
+    seenPerCode[code] = nextIdx;
+
+    const numberedLabel =
+      nextIdx > 1 ? `${baseLabel} ${nextIdx} (PDF)` : `${baseLabel} (PDF)`;
+    const label = prefixWithRef ? `${refKey} – ${numberedLabel}` : numberedLabel;
+
+    return {
+      label,
+      url: `${SODISE_DOC_BASE}${id}`,
+    };
+  });
+};
+
+const mergeDocumentsUnique = (
+  existing: ToolDocument[] | undefined,
+  incoming: ToolDocument[]
+): ToolDocument[] | undefined => {
+  const base = existing ? [...existing] : [];
+  const seenUrls = new Set(base.map((doc) => doc.url));
+
+  for (const doc of incoming) {
+    if (!seenUrls.has(doc.url)) {
+      seenUrls.add(doc.url);
+      base.push(doc);
+    }
+  }
+
+  return base.length > 0 ? base : undefined;
+};
+
 const enrichWithSodiseImage = (product: ToolProduct): ToolProduct => {
   const hasExistingImage =
     Boolean(product.image) || Boolean(product.images && product.images.length > 0);
   if (hasExistingImage) return product;
 
-  const refKey = product.sku.replace(/^Réf\.\s*/i, '').replace(/\s+/g, '');
+  const refKey = extractProductRef(product.sku);
   const sodiseHash = SODISE_IMAGES[refKey];
   if (!sodiseHash) return product;
 
@@ -984,9 +1057,84 @@ const enrichWithSodiseImage = (product: ToolProduct): ToolProduct => {
   };
 };
 
+const enrichWithSodiseDocuments = (product: ToolProduct): ToolProduct => {
+  let addedDocs: ToolDocument[] = [];
+
+  if (product.isPack) {
+    const refs = extractPackRefs(product.sku);
+    const usePrefix = /^Pack/i.test(product.sku) || refs.length > 1;
+    addedDocs = refs.flatMap((refKey) => buildSodiseDocsForRef(refKey, usePrefix));
+  } else {
+    const refKey = extractProductRef(product.sku);
+    addedDocs = buildSodiseDocsForRef(refKey, false);
+  }
+
+  if (addedDocs.length === 0) return product;
+
+  const mergedDocs = mergeDocumentsUnique(product.documents, addedDocs);
+  return mergedDocs
+    ? {
+        ...product,
+        documents: mergedDocs,
+      }
+    : product;
+};
+
 export const TOOLS_CATALOG: ToolProduct[] = [
   ...FEATURED_CURATED_TOOLS,
   ...PDF_NOEL_PACKS,
   ...PDF_EXTRA_CATALOG,
-].map(enrichWithSodiseImage);
+]
+  .map(enrichWithSodiseImage)
+  .map(enrichWithSodiseDocuments);
+
+const NOEL_PACK_IDS = new Set(PDF_NOEL_PACKS.map((p) => p.id));
+
+export const NOEL_PACKS_CATALOG: ToolProduct[] = TOOLS_CATALOG.filter((p) =>
+  NOEL_PACK_IDS.has(p.id)
+);
+
+const SINGLE_PRODUCT_BY_REF = new Map<string, ToolProduct>();
+for (const item of TOOLS_CATALOG) {
+  if (!item.isPack) {
+    SINGLE_PRODUCT_BY_REF.set(extractProductRef(item.sku), item);
+  }
+}
+
+export interface PackComponentVisualItem {
+  ref: string;
+  name: string;
+  image: string;
+}
+
+export const getPackComponentItems = (pack: ToolProduct): PackComponentVisualItem[] => {
+  const refs = extractPackRefs(pack.sku);
+  const resolved: PackComponentVisualItem[] = [];
+
+  for (const ref of refs) {
+    const catalogItem = SINGLE_PRODUCT_BY_REF.get(ref);
+    const sodiseHash = SODISE_IMAGES[ref];
+    const image =
+      catalogItem?.image ||
+      (sodiseHash ? `${SODISE_IMG_BASE}${sodiseHash}.jpg` : '');
+
+    if (image) {
+      resolved.push({
+        ref,
+        name: catalogItem?.name || `Réf. ${ref}`,
+        image,
+      });
+    }
+  }
+
+  if (resolved.length === 0 && pack.image) {
+    resolved.push({
+      ref: extractProductRef(pack.sku),
+      name: pack.name,
+      image: pack.image,
+    });
+  }
+
+  return resolved;
+};
 

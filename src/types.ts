@@ -57,6 +57,11 @@ export type ToolDomain =
   | 'Produits techniques & aérosols'
   | (string & {});
 
+export interface ToolDocument {
+  label: string;
+  url: string;
+}
+
 export interface ToolProduct {
   id: string;
   sku: string;
@@ -75,7 +80,7 @@ export interface ToolProduct {
   shortDesc: string;
   longDesc?: string;
   specs: string[];
-  documents?: { label: string; url: string }[];
+  documents?: ToolDocument[];
   compatibility?: string;
   warranty?: string;
   weightKg?: number;
