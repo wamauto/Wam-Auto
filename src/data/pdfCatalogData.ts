@@ -4646,16 +4646,25 @@ export const PDF_EXTRA_CATALOG: ToolProduct[] = [
     "price": 109.0,
     "inStock": true,
     "stockLabel": "En stock · Disponible",
+    "image": "data:image/webp;base64,UklGRqoBAABXRUJQVlA4IJ4BAABQIwCdASpYApwAPrVapU+nJSOiICqo4BaJaW7hZrGt+eXQXkf8fQfUAD0QC00hRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK0U6iA59OH+1P2ta1rWta1rWta1rWta1rWta1q78YxBfiqqvXbSoinBG+TyeTqssqsnWWIv9HbZEREREREREREREREREREXcmRhcOgflVVVVVVVVVVVVVVVVVc8G0iVHWZmZmZmZmZmZmZmZmZmZ5/l1l7u7vv3d3d3d3d3d3d3d3d2gYkEGhr2lbYbbIiIiIiIiIiIiLuTGsF0AFyxjzzwjzwjzwjzwjzwjzzzwgjzzzzzzzzzwjV4TO1ndVVVVVStVVVVVVVVVVVVVVVVVVVVVVVVVVVSSRmpwAA/v50BLwt0TuiXmi7TRUv/EuDnn6bEBCv4gEBZtdemeWOzBMc9C39abpCPreN8ECQhUGDizN0C7xSP+wwZC8AAAABxe6gAGowCxgBUhO7jjT2HFBYNcGqQmUoFpvU/n0BpiaRMBHc+PGFFObqZaa8wfQyDKfVsNIAAAA=",
+    "images": [
+      "data:image/webp;base64,UklGRqoBAABXRUJQVlA4IJ4BAABQIwCdASpYApwAPrVapU+nJSOiICqo4BaJaW7hZrGt+eXQXkf8fQfUAD0QC00hRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRK0U6iA59OH+1P2ta1rWta1rWta1rWta1rWta1q78YxBfiqqvXbSoinBG+TyeTqssqsnWWIv9HbZEREREREREREREREREREXcmRhcOgflVVVVVVVVVVVVVVVVVc8G0iVHWZmZmZmZmZmZmZmZmZmZ5/l1l7u7vv3d3d3d3d3d3d3d3d2gYkEGhr2lbYbbIiIiIiIiIiIiLuTGsF0AFyxjzzwjzwjzwjzwjzwjzzzwgjzzzzzzzzzwjV4TO1ndVVVVVStVVVVVVVVVVVVVVVVVVVVVVVVVVVSSRmpwAA/v50BLwt0TuiXmi7TRUv/EuDnn6bEBCv4gEBZtdemeWOzBMc9C39abpCPreN8ECQhUGDizN0C7xSP+wwZC8AAAABxe6gAGowCxgBUhO7jjT2HFBYNcGqQmUoFpvU/n0BpiaRMBHc+PGFFObqZaa8wfQyDKfVsNIAAAA="
+    ],
+    "imageFit": "contain",
     "svgIconKey": "battery",
-    "shortDesc": "Une dalle LED à encastrer pour plafonds de bureaux et zones de passage.",
+    "shortDesc": "Dalle LED plate 295×1195 mm, 28 W pour 3920 lumens en blanc neutre 4000K : un éclairage homogène et anti-éblouissement (UGR<19) idéal pour bureaux et ateliers, avec une durée de vie de 50 000 h.",
     "specs": [
-      "28 W",
-      "3 920 lumens",
-      "Pour bureaux"
+      "Dimensions 295 × 1195 × 10 mm",
+      "Puissance 28 W",
+      "3920 lumens",
+      "4000K (blanc neutre)",
+      "IRC > 80 · UGR < 19",
+      "IP20 / IP40",
+      "Durée de vie 50 000 h",
+      "Usage : bureaux"
     ],
     "warranty": "5 ans",
-    "weightKg": 3,
-    "weightNote": "Poids estimé",
+    "weightKg": 2,
     "shippingRelayPrice": 6.71,
     "shippingHomePrice": 16.34
   },
