@@ -40,16 +40,21 @@ export const GtaPromoBanner: React.FC<GtaPromoBannerProps> = ({
     <section
       id={id}
       aria-label="Opération promotionnelle Night Garage GTA 6 offert"
-      className="scroll-mt-24 relative rounded-3xl overflow-hidden border border-[#ff2fb3]/55 bg-gradient-to-br from-[#1a0633] via-[#2d0b55] to-[#120424] shadow-[0_24px_60px_-15px_rgba(255,47,179,0.28)]"
+      className="scroll-mt-24 relative rounded-3xl overflow-hidden border border-[#ff2fb3]/55 bg-gradient-to-br from-[#2d0b55] via-[#1a0633] to-[#12031f] shadow-[0_24px_60px_-15px_rgba(255,47,179,0.28)]"
     >
       {/* Night City / Néon 80's Decorative Scenery (Pure CSS & SVG) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden select-none"
       >
-        {/* Ambient neon glows */}
-        <div className="absolute -top-24 -left-16 w-72 h-72 rounded-full bg-[#ff2fb3]/25 blur-3xl" />
-        <div className="absolute top-1/3 right-1/4 w-64 h-64 rounded-full bg-[#22e4ff]/15 blur-3xl" />
+        {/* Subtle radial-gradient magenta & cyan halos */}
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 12% 18%, rgba(255, 47, 179, 0.28) 0%, transparent 48%), radial-gradient(circle at 86% 24%, rgba(34, 228, 255, 0.2) 0%, transparent 45%)',
+          }}
+        />
 
         {/* Retro 80s segmented sunset */}
         <div className="gta-retro-sun absolute -bottom-6 right-4 sm:right-12 lg:right-16 w-44 h-44 sm:w-64 sm:h-64 rounded-full opacity-55 sm:opacity-80" />
@@ -84,7 +89,7 @@ export const GtaPromoBanner: React.FC<GtaPromoBannerProps> = ({
         </div>
 
         {/* Contrast scrim on left for guaranteed AA legibility */}
-        <div className="absolute inset-0 bg-gradient-to-r from-[#140429]/95 via-[#1a0633]/80 to-[#140429]/45 sm:to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#1a0633]/80 via-[#1a0633]/45 to-transparent" />
       </div>
 
       {/* Main Content */}

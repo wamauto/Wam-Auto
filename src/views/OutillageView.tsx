@@ -866,15 +866,42 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
           ? PALLET_SHIPPING_NOTE
           : routeProduct.shippingNote;
         const modulesList = activeVariant?.moduleDetails ?? routeProduct.moduleDetails;
+        const isNightGarageRoute = routeProduct.id === GTA_PROMO_PACK_ID;
 
         return (
           <article
             id="fiche-produit-seo"
-            className="rounded-3xl border border-amber-400/35 bg-neutral-950 shadow-2xl overflow-hidden"
+            className={`relative rounded-3xl border shadow-2xl overflow-hidden ${
+              isNightGarageRoute
+                ? 'border-[#ff2fb3]/60 bg-gradient-to-br from-[#2d0b55] via-[#1a0633] to-[#12031f] shadow-[0_24px_60px_-15px_rgba(255,47,179,0.35)]'
+                : 'border-amber-400/35 bg-neutral-950'
+            }`}
           >
+            {isNightGarageRoute && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle at 14% 16%, rgba(255, 47, 179, 0.25) 0%, transparent 45%), radial-gradient(circle at 88% 22%, rgba(34, 228, 255, 0.18) 0%, transparent 42%)',
+                }}
+              />
+            )}
+
             {/* Breadcrumb Bar */}
-            <div className="px-6 py-4 border-b border-neutral-800/80 bg-neutral-900/50 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <nav aria-label="Fil d'Ariane" className="flex items-center gap-2 text-neutral-400 flex-wrap">
+            <div
+              className={`relative z-10 px-4 sm:px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3 text-xs ${
+                isNightGarageRoute
+                  ? 'border-[#ff2fb3]/35 bg-[#2d0b55]/60'
+                  : 'border-neutral-800/80 bg-neutral-900/50'
+              }`}
+            >
+              <nav
+                aria-label="Fil d'Ariane"
+                className={`flex items-center gap-2 flex-wrap ${
+                  isNightGarageRoute ? 'text-pink-100/80' : 'text-neutral-400'
+                }`}
+              >
                 <a
                   href={pageToPath('home')}
                   onClick={(e) => {
@@ -892,12 +919,20 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     e.preventDefault();
                     onSelectProductSlug?.(null);
                   }}
-                  className="hover:text-amber-400 transition-colors"
+                  className={`transition-colors ${
+                    isNightGarageRoute ? 'hover:text-[#ff6ec7]' : 'hover:text-amber-400'
+                  }`}
                 >
                   Outillage professionnel
                 </a>
                 <span aria-hidden="true">/</span>
-                <span className="text-amber-400 font-semibold truncate">{routeProduct.name}</span>
+                <span
+                  className={`font-semibold truncate ${
+                    isNightGarageRoute ? 'text-[#ff6ec7]' : 'text-amber-400'
+                  }`}
+                >
+                  {routeProduct.name}
+                </span>
               </nav>
 
               <a
@@ -906,21 +941,40 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                   e.preventDefault();
                   onSelectProductSlug?.(null);
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-200 font-semibold transition-colors"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold transition-colors ${
+                  isNightGarageRoute
+                    ? 'bg-[#2d0b55]/70 hover:bg-[#2d0b55] border-[#ff2fb3]/40 text-pink-50'
+                    : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-800 text-neutral-200'
+                }`}
               >
-                <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+                <ArrowLeft
+                  className={`w-3.5 h-3.5 ${isNightGarageRoute ? 'text-[#22e4ff]' : 'text-amber-400'}`}
+                />
                 <span>Voir tout le catalogue</span>
               </a>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12">
+            {isNightGarageRoute && (
+              <div className="relative z-10 px-4 sm:px-6 py-3 bg-[#2d0b55]/75 border-b border-[#ff2fb3]/45 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs sm:text-sm font-extrabold text-white tracking-wide">
+                  🎮 GTA 6 offert avec ce pack (PS5 ou Xbox, valeur 79,99 €)
+                </span>
+                <span className="text-[11px] font-bold text-[#22e4ff]">
+                  Édition Night Garage · Non cumulable avec -5 %
+                </span>
+              </div>
+            )}
+
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12">
               {/* Left Gallery */}
               <div
                 className={`lg:col-span-5 flex flex-col justify-between p-6 ${
-                  showingPackVisual ||
-                  (currentImg && !failedImages[routeProduct.id] && routeProduct.imageFit === 'contain')
-                    ? 'bg-white'
-                    : 'bg-[#121318]'
+                  isNightGarageRoute
+                    ? 'bg-[#2d0b55]/45 border-b lg:border-b-0 lg:border-r border-[#ff2fb3]/30'
+                    : showingPackVisual ||
+                        (currentImg && !failedImages[routeProduct.id] && routeProduct.imageFit === 'contain')
+                      ? 'bg-white'
+                      : 'bg-[#121318]'
                 }`}
               >
                 <div className="flex-1 flex items-center justify-center min-h-[280px] lg:min-h-[380px]">
@@ -929,17 +983,25 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       <PackVisual pack={routeProduct} />
                     </div>
                   ) : currentImg && !failedImages[routeProduct.id] ? (
-                    <img
-                      src={currentImg}
-                      alt={`${routeProduct.name} - ${routeProduct.brand} Réf. ${displayedSku}`}
-                      referrerPolicy="no-referrer"
-                      onError={() =>
-                        setFailedImages((prev) => ({ ...prev, [routeProduct.id]: true }))
+                    <div
+                      className={
+                        isNightGarageRoute
+                          ? 'w-full rounded-2xl bg-white p-3 shadow-lg flex items-center justify-center'
+                          : 'w-full h-full flex items-center justify-center'
                       }
-                      className={`w-full h-full max-h-[380px] object-center ${
-                        routeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover rounded-xl'
-                      }`}
-                    />
+                    >
+                      <img
+                        src={currentImg}
+                        alt={`${routeProduct.name} - ${routeProduct.brand} Réf. ${displayedSku}`}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedImages((prev) => ({ ...prev, [routeProduct.id]: true }))
+                        }
+                        className={`w-full h-full max-h-[380px] object-center ${
+                          routeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover rounded-xl'
+                        }`}
+                      />
+                    </div>
                   ) : (
                     renderSvgIllustration(routeProduct)
                   )}
@@ -947,7 +1009,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
                 {((isPackRoute && existingGallery.length > 0) ||
                   (!isPackRoute && existingGallery.length > 1)) && (
-                  <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-neutral-200/80 mt-4">
+                  <div
+                    className={`flex flex-wrap items-center justify-center gap-2 pt-3 border-t mt-4 ${
+                      isNightGarageRoute
+                        ? 'border-[#ff2fb3]/35 bg-[#2d0b55]/60 rounded-xl p-2.5'
+                        : 'border-neutral-200/80'
+                    }`}
+                  >
                     {isPackRoute && (
                       <button
                         type="button"
@@ -955,7 +1023,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         aria-label={`Visuel principal du pack ${routeProduct.name}`}
                         className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-0.5 bg-white cursor-pointer transition-all ${
                           safeImgIdx === 0
-                            ? 'border-amber-500 ring-2 ring-amber-400/30'
+                            ? isNightGarageRoute
+                              ? 'border-[#ff2fb3] ring-2 ring-[#22e4ff]/40'
+                              : 'border-amber-500 ring-2 ring-amber-400/30'
                             : 'border-neutral-200 opacity-70 hover:opacity-100'
                         }`}
                       >
@@ -971,7 +1041,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           onClick={() => setRouteImageIdx(targetIdx)}
                           className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-1 bg-white cursor-pointer transition-all ${
                             safeImgIdx === targetIdx
-                              ? 'border-amber-500 ring-2 ring-amber-400/30'
+                              ? isNightGarageRoute
+                                ? 'border-[#ff2fb3] ring-2 ring-[#22e4ff]/40'
+                                : 'border-amber-500 ring-2 ring-amber-400/30'
                               : 'border-neutral-200 opacity-70 hover:opacity-100'
                           }`}
                         >
@@ -991,35 +1063,78 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
               {/* Right Details */}
               <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between space-y-6">
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
-                    <span className="text-amber-400 font-bold uppercase">{routeProduct.brand}</span>
+                  <div
+                    className={`flex flex-wrap items-center gap-2 text-xs ${
+                      isNightGarageRoute ? 'text-pink-100/80' : 'text-neutral-400'
+                    }`}
+                  >
+                    <span
+                      className={`font-bold uppercase ${
+                        isNightGarageRoute ? 'text-[#22e4ff]' : 'text-amber-400'
+                      }`}
+                    >
+                      {routeProduct.brand}
+                    </span>
                     <span aria-hidden="true">·</span>
                     <span>{routeProduct.domain}</span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono text-neutral-200 font-semibold">Réf. {displayedSku}</span>
+                    <span
+                      className={`font-mono font-semibold ${
+                        isNightGarageRoute ? 'text-white' : 'text-neutral-200'
+                      }`}
+                    >
+                      Réf. {displayedSku}
+                    </span>
                   </div>
 
                   <div>
-                    <h1 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl text-white tracking-tight">
+                    <h1
+                      className={`font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl text-white tracking-tight ${
+                        isNightGarageRoute ? 'gta-neon-title' : ''
+                      }`}
+                    >
                       {routeProduct.name}
                     </h1>
-                    <p className="text-xs text-neutral-400 mt-1.5">
-                      Catégorie : <strong className="text-neutral-200">{routeProduct.productType}</strong>
+                    <p
+                      className={`text-xs mt-1.5 ${
+                        isNightGarageRoute ? 'text-pink-100/85' : 'text-neutral-400'
+                      }`}
+                    >
+                      Catégorie :{' '}
+                      <strong className={isNightGarageRoute ? 'text-white' : 'text-neutral-200'}>
+                        {routeProduct.productType}
+                      </strong>
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-baseline justify-between gap-3 py-3 border-y border-neutral-800">
+                  <div
+                    className={`flex flex-wrap items-baseline justify-between gap-3 py-3 border-y ${
+                      isNightGarageRoute ? 'border-[#ff2fb3]/40' : 'border-neutral-800'
+                    }`}
+                  >
                     <div className="flex items-baseline gap-3">
-                      <span className="font-display font-black text-3xl sm:text-4xl text-amber-400 tabular-nums">
+                      <span
+                        className={`font-display font-black text-3xl sm:text-4xl tabular-nums ${
+                          isNightGarageRoute ? 'text-[#ff6ec7]' : 'text-amber-400'
+                        }`}
+                      >
                         {formatEuro(displayedPrice)}
                       </span>
                       {routeProduct.originalPrice && (
-                        <span className="text-sm text-neutral-500 line-through tabular-nums">
+                        <span
+                          className={`text-sm line-through tabular-nums ${
+                            isNightGarageRoute ? 'text-purple-200/70' : 'text-neutral-500'
+                          }`}
+                        >
                           {formatEuro(routeProduct.originalPrice)}
                         </span>
                       )}
                     </div>
-                    <span className="text-xs font-medium text-emerald-400">
+                    <span
+                      className={`text-xs font-medium ${
+                        isNightGarageRoute ? 'text-[#22e4ff]' : 'text-emerald-400'
+                      }`}
+                    >
                       {activeVariant
                         ? activeVariant.topLabel
                           ? `${activeVariant.versionLabel} · ${activeVariant.topLabel}`
@@ -1028,8 +1143,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     </span>
                   </div>
 
-                  {(displayedPrice >= GTA_PROMO_THRESHOLD_EUR ||
-                    routeProduct.id === GTA_PROMO_PACK_ID) && (
+                  {!isNightGarageRoute &&
+                    (displayedPrice >= GTA_PROMO_THRESHOLD_EUR ||
+                      routeProduct.id === GTA_PROMO_PACK_ID) && (
                     <div className="p-3 rounded-xl bg-gradient-to-r from-[#1a0633] via-[#2d0b55]/90 to-[#120424] border border-[#ff2fb3]/60 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-white">
                         🎮 GTA 6 offert avec ce produit
@@ -1106,32 +1222,58 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     </div>
                   )}
 
-                  <p className="text-sm text-neutral-300 leading-relaxed">
+                  <p
+                    className={`text-sm leading-relaxed ${
+                      isNightGarageRoute ? 'text-pink-100' : 'text-neutral-300'
+                    }`}
+                  >
                     {activeVariant?.summary || routeProduct.shortDesc}
                   </p>
 
                   {routeProduct.longDesc && (
-                    <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed whitespace-pre-line bg-neutral-900/60 border border-neutral-800/80 rounded-xl p-4">
+                    <p
+                      className={`text-xs sm:text-sm leading-relaxed whitespace-pre-line border rounded-xl p-4 ${
+                        isNightGarageRoute
+                          ? 'bg-[#2d0b55]/60 border-[#ff2fb3]/40 text-pink-100'
+                          : 'bg-neutral-900/60 border-neutral-800/80 text-neutral-400'
+                      }`}
+                    >
                       {routeProduct.longDesc}
                     </p>
                   )}
 
                   {modulesList && modulesList.length > 0 && (
                     <div className="space-y-2.5">
-                      <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                      <span
+                        className={`text-xs font-bold uppercase tracking-wider block ${
+                          isNightGarageRoute ? 'text-[#ff6ec7]' : 'text-amber-400'
+                        }`}
+                      >
                         Détail des modules inclus :
                       </span>
                       <div className="grid grid-cols-1 gap-2">
                         {modulesList.map((mod) => (
                           <div
                             key={mod.title}
-                            className="p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 space-y-1.5"
+                            className={`p-3.5 rounded-xl border space-y-1.5 ${
+                              isNightGarageRoute
+                                ? 'bg-[#2d0b55]/60 border-[#ff2fb3]/40'
+                                : 'bg-neutral-900/70 border-neutral-800'
+                            }`}
                           >
                             <h2 className="text-xs font-bold text-white">{mod.title}</h2>
-                            <ul className="space-y-1 text-[11px] text-neutral-300">
+                            <ul
+                              className={`space-y-1 text-[11px] ${
+                                isNightGarageRoute ? 'text-pink-100' : 'text-neutral-300'
+                              }`}
+                            >
                               {mod.items.map((line, i) => (
                                 <li key={i} className="flex items-start gap-1.5">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
+                                  <CheckCircle2
+                                    className={`w-3 h-3 shrink-0 mt-0.5 ${
+                                      isNightGarageRoute ? 'text-[#22e4ff]' : 'text-emerald-400'
+                                    }`}
+                                  />
                                   <span>{line}</span>
                                 </li>
                               ))}
@@ -1143,14 +1285,32 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                   )}
 
                   {routeProduct.specs.length > 0 && (
-                    <div className="space-y-2">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-300">
+                    <div
+                      className={`space-y-2.5 ${
+                        isNightGarageRoute
+                          ? 'p-4 rounded-2xl bg-[#2d0b55]/60 border border-[#ff2fb3]/40'
+                          : ''
+                      }`}
+                    >
+                      <h2
+                        className={`text-xs font-bold uppercase tracking-wider ${
+                          isNightGarageRoute ? 'text-white' : 'text-neutral-300'
+                        }`}
+                      >
                         Caractéristiques techniques :
                       </h2>
-                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-neutral-300">
+                      <ul
+                        className={`grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs ${
+                          isNightGarageRoute ? 'text-pink-100' : 'text-neutral-300'
+                        }`}
+                      >
                         {routeProduct.specs.map((spec, idx) => (
                           <li key={idx} className="flex items-start gap-2">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                            <CheckCircle2
+                              className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                isNightGarageRoute ? 'text-[#22e4ff]' : 'text-emerald-400'
+                              }`}
+                            />
                             <span>{spec}</span>
                           </li>
                         ))}
@@ -1160,7 +1320,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
                   {routeProduct.documents && routeProduct.documents.length > 0 && (
                     <div className="space-y-2 pt-1">
-                      <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-300">
+                      <h2
+                        className={`text-xs font-bold uppercase tracking-wider ${
+                          isNightGarageRoute ? 'text-pink-100' : 'text-neutral-300'
+                        }`}
+                      >
                         Documents PDF à télécharger
                       </h2>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1170,38 +1334,68 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             href={doc.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-400/50 text-xs text-neutral-200 transition-colors"
+                            className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs transition-colors ${
+                              isNightGarageRoute
+                                ? 'bg-[#2d0b55]/60 hover:bg-[#2d0b55]/90 border-[#ff2fb3]/40 hover:border-[#22e4ff] text-pink-50'
+                                : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-800 hover:border-amber-400/50 text-neutral-200'
+                            }`}
                           >
                             <span className="flex items-center gap-2 min-w-0">
-                              <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                              <FileText
+                                className={`w-4 h-4 shrink-0 ${
+                                  isNightGarageRoute ? 'text-[#ff6ec7]' : 'text-amber-400'
+                                }`}
+                              />
                               <span className="truncate font-medium">{doc.label}</span>
                             </span>
-                            <ExternalLink className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                            <ExternalLink
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isNightGarageRoute ? 'text-[#22e4ff]' : 'text-neutral-400'
+                              }`}
+                            />
                           </a>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  <div className="pt-2 space-y-1 text-xs text-neutral-400">
+                  <div
+                    className={`space-y-1 text-xs ${
+                      isNightGarageRoute
+                        ? 'p-3.5 rounded-2xl bg-[#2d0b55]/60 border border-[#ff2fb3]/40 text-pink-100'
+                        : 'pt-2 text-neutral-400'
+                    }`}
+                  >
                     {displayedWeightKg !== undefined && (
                       <div>
-                        <strong className="text-neutral-200">Poids produit :</strong>{' '}
+                        <strong className={isNightGarageRoute ? 'text-white' : 'text-neutral-200'}>
+                          Poids produit :
+                        </strong>{' '}
                         {formatWeightKg(displayedWeightKg)}
                       </div>
                     )}
                     {displayedWarranty && (
                       <div>
-                        <strong className="text-neutral-200">Garantie :</strong> {displayedWarranty}
+                        <strong className={isNightGarageRoute ? 'text-white' : 'text-neutral-200'}>
+                          Garantie :
+                        </strong>{' '}
+                        {displayedWarranty}
                       </div>
                     )}
                     {(pageShippingNote || pageRelayPrice !== undefined || pageHomePrice !== undefined) && (
                       <div>
-                        <strong className="text-neutral-200">Livraison :</strong> Main propre MEL : 0 €
+                        <strong className={isNightGarageRoute ? 'text-white' : 'text-neutral-200'}>
+                          Livraison :
+                        </strong>{' '}
+                        Main propre MEL : 0 €
                         {pageShippingNote && (
                           <span>
                             {' · '}
-                            <strong className="text-amber-300">{pageShippingNote}</strong>
+                            <strong
+                              className={isNightGarageRoute ? 'text-[#22e4ff]' : 'text-amber-300'}
+                            >
+                              {pageShippingNote}
+                            </strong>
                           </span>
                         )}
                         {pageRelayPrice !== undefined && (
@@ -1210,13 +1404,22 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             {pageRelayPrice === 0 || displayedPrice >= 150 ? (
                               <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
                             ) : (
-                              <strong className="text-amber-300">{formatEuro(pageRelayPrice)}</strong>
+                              <strong
+                                className={isNightGarageRoute ? 'text-[#ff6ec7]' : 'text-amber-300'}
+                              >
+                                {formatEuro(pageRelayPrice)}
+                              </strong>
                             )}
                           </span>
                         )}
                         {pageHomePrice !== undefined && (
                           <span>
-                            {' · '}Domicile : <strong className="text-amber-300">{formatEuro(pageHomePrice)}</strong>
+                            {' · '}Domicile :{' '}
+                            <strong
+                              className={isNightGarageRoute ? 'text-[#ff6ec7]' : 'text-amber-300'}
+                            >
+                              {formatEuro(pageHomePrice)}
+                            </strong>
                           </span>
                         )}
                       </div>
@@ -1225,13 +1428,27 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 </div>
 
                 {/* Add to Cart Row */}
-                <div className="pt-4 border-t border-neutral-800 flex flex-wrap items-center gap-3">
-                  <div className="flex items-center bg-neutral-900 border border-neutral-800 rounded-xl">
+                <div
+                  className={`pt-4 border-t flex flex-wrap items-center gap-3 ${
+                    isNightGarageRoute ? 'border-[#ff2fb3]/40' : 'border-neutral-800'
+                  }`}
+                >
+                  <div
+                    className={`flex items-center border rounded-xl ${
+                      isNightGarageRoute
+                        ? 'bg-[#2d0b55]/60 border-[#ff2fb3]/40'
+                        : 'bg-neutral-900 border-neutral-800'
+                    }`}
+                  >
                     <button
                       type="button"
                       onClick={() => setRouteQty((q) => Math.max(1, q - 1))}
                       aria-label="Diminuer la quantité"
-                      className="p-3 text-neutral-400 hover:text-white cursor-pointer"
+                      className={`p-3 cursor-pointer ${
+                        isNightGarageRoute
+                          ? 'text-pink-100 hover:text-white'
+                          : 'text-neutral-400 hover:text-white'
+                      }`}
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
@@ -1242,7 +1459,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       type="button"
                       onClick={() => setRouteQty((q) => q + 1)}
                       aria-label="Augmenter la quantité"
-                      className="p-3 text-neutral-400 hover:text-white cursor-pointer"
+                      className={`p-3 cursor-pointer ${
+                        isNightGarageRoute
+                          ? 'text-pink-100 hover:text-white'
+                          : 'text-neutral-400 hover:text-white'
+                      }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
                     </button>
@@ -1285,10 +1506,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       addToCart(itemToCart, routeQty);
                       setCartOpen(true);
                     }}
-                    className="flex-1 min-w-[220px] py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className={`flex-1 min-w-[220px] py-3.5 px-5 rounded-xl font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      isNightGarageRoute
+                        ? 'gta-neon-pulse-btn bg-gradient-to-r from-[#ff2fb3] via-[#c026d3] to-[#6d28d9] hover:brightness-110 text-white font-extrabold'
+                        : 'bg-amber-400 hover:bg-amber-300 text-neutral-950'
+                    }`}
                   >
                     <ShoppingCart className="w-4 h-4" />
-                    <span>Ajouter à mon panier ({formatEuro(displayedPrice * routeQty)})</span>
+                    <span>Ajouter au panier ({formatEuro(displayedPrice * routeQty)})</span>
                   </button>
                 </div>
               </div>
@@ -2385,15 +2610,45 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       {/* ========================================================= */}
       {/* PRODUCT DETAIL MODAL (PDP)                                */}
       {/* ========================================================= */}
-      {activeProduct && (
+      {activeProduct && (() => {
+        const isNightGarageModal = activeProduct.id === GTA_PROMO_PACK_ID;
+        return (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className={`fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4 ${
+            isNightGarageModal ? 'bg-[#12031f]/85' : 'bg-black/80'
+          }`}
           onClick={closeProductModal}
         >
           <div
-            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl bg-neutral-950 border border-neutral-800 shadow-2xl"
+            className={`relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border shadow-2xl ${
+              isNightGarageModal
+                ? 'border-[#ff2fb3]/60 bg-gradient-to-br from-[#2d0b55] via-[#1a0633] to-[#12031f] shadow-[0_24px_60px_-15px_rgba(255,47,179,0.4)]'
+                : 'bg-neutral-950 border-neutral-800'
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
+            {isNightGarageModal && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(circle at 14% 16%, rgba(255, 47, 179, 0.25) 0%, transparent 45%), radial-gradient(circle at 88% 22%, rgba(34, 228, 255, 0.18) 0%, transparent 42%)',
+                }}
+              />
+            )}
+
+            {isNightGarageModal && (
+              <div className="relative z-10 px-4 sm:px-6 py-3 bg-[#2d0b55]/80 border-b border-[#ff2fb3]/45 flex flex-wrap items-center justify-between gap-2 pr-12">
+                <span className="text-xs sm:text-sm font-extrabold text-white tracking-wide">
+                  🎮 GTA 6 offert avec ce pack (PS5 ou Xbox, valeur 79,99 €)
+                </span>
+                <span className="text-[11px] font-bold text-[#22e4ff]">
+                  Édition Night Garage · Non cumulable avec -5 %
+                </span>
+              </div>
+            )}
+
             {(() => {
               const isPackModal = Boolean(activeProduct.isPack);
               const existingGallery =
@@ -2417,14 +2672,16 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
               const displayedWarranty = activeVariant ? activeVariant.warranty : activeProduct.warranty;
 
               return (
-                <div className="grid grid-cols-1 md:grid-cols-12">
+                <div className="relative z-10 grid grid-cols-1 md:grid-cols-12">
                   {/* Left Image & Gallery */}
                   <div
                     className={`md:col-span-5 flex flex-col justify-between relative ${
-                      showingPackVisual ||
-                      (currentImg && !failedImages[activeProduct.id] && activeProduct.imageFit === 'contain')
-                        ? 'bg-white p-4 sm:p-5'
-                        : 'bg-[#121318]'
+                      isNightGarageModal
+                        ? 'bg-[#2d0b55]/45 p-4 sm:p-5 border-b md:border-b-0 md:border-r border-[#ff2fb3]/30'
+                        : showingPackVisual ||
+                            (currentImg && !failedImages[activeProduct.id] && activeProduct.imageFit === 'contain')
+                          ? 'bg-white p-4 sm:p-5'
+                          : 'bg-[#121318]'
                     }`}
                   >
                     <div className="flex-1 flex items-center justify-center min-h-[260px] md:min-h-[340px]">
@@ -2433,19 +2690,27 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           <PackVisual pack={activeProduct} />
                         </div>
                       ) : currentImg && !failedImages[activeProduct.id] ? (
-                        <img
-                          src={currentImg}
-                          alt={`${activeProduct.name} - ${activeProduct.brand} Réf. ${displayedSku}`}
-                          loading="lazy"
-                          decoding="async"
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setFailedImages((prev) => ({ ...prev, [activeProduct.id]: true }))
+                        <div
+                          className={
+                            isNightGarageModal
+                              ? 'w-full rounded-2xl bg-white p-3 shadow-lg flex items-center justify-center'
+                              : 'w-full h-full flex items-center justify-center'
                           }
-                          className={`w-full h-full max-h-[340px] object-center ${
-                            activeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover'
-                          }`}
-                        />
+                        >
+                          <img
+                            src={currentImg}
+                            alt={`${activeProduct.name} - ${activeProduct.brand} Réf. ${displayedSku}`}
+                            loading="lazy"
+                            decoding="async"
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedImages((prev) => ({ ...prev, [activeProduct.id]: true }))
+                            }
+                            className={`w-full h-full max-h-[340px] object-center ${
+                              activeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+                            }`}
+                          />
+                        </div>
                       ) : (
                         renderSvgIllustration(activeProduct)
                       )}
@@ -2453,7 +2718,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
                     {((isPackModal && existingGallery.length > 0) ||
                       (!isPackModal && existingGallery.length > 1)) && (
-                      <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-neutral-200/80 mt-3">
+                      <div
+                        className={`flex flex-wrap items-center justify-center gap-2 pt-3 border-t mt-3 ${
+                          isNightGarageModal
+                            ? 'border-[#ff2fb3]/35 bg-[#2d0b55]/60 rounded-xl p-2.5'
+                            : 'border-neutral-200/80'
+                        }`}
+                      >
                         {isPackModal && (
                           <button
                             type="button"
@@ -2461,7 +2732,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             aria-label={`Visuel principal du pack ${activeProduct.name}`}
                             className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-0.5 bg-white cursor-pointer transition-all ${
                               safeImgIdx === 0
-                                ? 'border-amber-500 ring-2 ring-amber-400/30'
+                                ? isNightGarageModal
+                                  ? 'border-[#ff2fb3] ring-2 ring-[#22e4ff]/40'
+                                  : 'border-amber-500 ring-2 ring-amber-400/30'
                                 : 'border-neutral-200 opacity-70 hover:opacity-100'
                             }`}
                           >
@@ -2477,7 +2750,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               onClick={() => setActiveModalImageIdx(targetIdx)}
                               className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-1 bg-white cursor-pointer transition-all ${
                                 safeImgIdx === targetIdx
-                                  ? 'border-amber-500 ring-2 ring-amber-400/30'
+                                  ? isNightGarageModal
+                                    ? 'border-[#ff2fb3] ring-2 ring-[#22e4ff]/40'
+                                    : 'border-amber-500 ring-2 ring-amber-400/30'
                                   : 'border-neutral-200 opacity-70 hover:opacity-100'
                               }`}
                             >
@@ -2498,37 +2773,87 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                   <div className="md:col-span-7 p-6 sm:p-8 flex flex-col justify-between space-y-6">
                     <div className="space-y-4">
                       <div className="flex items-start justify-between gap-4">
-                        <div className="text-xs text-neutral-400 space-x-1.5">
-                          <span className="text-amber-400 font-bold uppercase">{activeProduct.brand}</span>
+                        <div
+                          className={`text-xs space-x-1.5 ${
+                            isNightGarageModal ? 'text-pink-100/80' : 'text-neutral-400'
+                          }`}
+                        >
+                          <span
+                            className={`font-bold uppercase ${
+                              isNightGarageModal ? 'text-[#22e4ff]' : 'text-amber-400'
+                            }`}
+                          >
+                            {activeProduct.brand}
+                          </span>
                           <span aria-hidden="true">·</span>
                           <span>{activeProduct.domain}</span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-mono text-neutral-300 font-semibold">{displayedSku}</span>
+                          <span
+                            className={`font-mono font-semibold ${
+                              isNightGarageModal ? 'text-white' : 'text-neutral-300'
+                            }`}
+                          >
+                            {displayedSku}
+                          </span>
                         </div>
                         <button
                           type="button"
                           onClick={closeProductModal}
                           aria-label="Fermer la fiche produit"
-                          className="p-1.5 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white cursor-pointer shrink-0"
+                          className={`p-1.5 rounded-lg cursor-pointer shrink-0 border ${
+                            isNightGarageModal
+                              ? 'bg-[#2d0b55]/70 border-[#ff2fb3]/40 text-pink-100 hover:text-white'
+                              : 'bg-neutral-900 border-transparent text-neutral-400 hover:text-white'
+                          }`}
                         >
                           <X className="w-4 h-4" />
                         </button>
                       </div>
 
                       <div>
-                        <h2 className="font-display font-extrabold text-xl sm:text-2xl text-white">
+                        <h2
+                          className={`font-display font-extrabold text-xl sm:text-2xl text-white ${
+                            isNightGarageModal ? 'gta-neon-title' : ''
+                          }`}
+                        >
                           {activeProduct.name}
                         </h2>
-                        <p className="text-xs text-neutral-400 mt-1">
-                          Catégorie : <strong className="text-neutral-200">{activeProduct.productType}</strong>
+                        <p
+                          className={`text-xs mt-1 ${
+                            isNightGarageModal ? 'text-pink-100/85' : 'text-neutral-400'
+                          }`}
+                        >
+                          Catégorie :{' '}
+                          <strong className={isNightGarageModal ? 'text-white' : 'text-neutral-200'}>
+                            {activeProduct.productType}
+                          </strong>
                         </p>
                       </div>
 
-                      <div className="flex items-baseline justify-between py-3 border-y border-neutral-800">
-                        <span className="font-display font-black text-3xl text-amber-400 tabular-nums">
-                          {formatEuro(displayedPrice)}
-                        </span>
-                        <span className="text-xs font-medium text-emerald-400">
+                      <div
+                        className={`flex items-baseline justify-between py-3 border-y ${
+                          isNightGarageModal ? 'border-[#ff2fb3]/40' : 'border-neutral-800'
+                        }`}
+                      >
+                        <div className="flex items-baseline gap-2.5">
+                          <span
+                            className={`font-display font-black text-3xl tabular-nums ${
+                              isNightGarageModal ? 'text-[#ff6ec7]' : 'text-amber-400'
+                            }`}
+                          >
+                            {formatEuro(displayedPrice)}
+                          </span>
+                          {isNightGarageModal && activeProduct.originalPrice && (
+                            <span className="text-sm text-purple-200/70 line-through tabular-nums">
+                              {formatEuro(activeProduct.originalPrice)}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`text-xs font-medium ${
+                            isNightGarageModal ? 'text-[#22e4ff]' : 'text-emerald-400'
+                          }`}
+                        >
                           {activeVariant
                             ? activeVariant.topLabel
                               ? `${activeVariant.versionLabel} · ${activeVariant.topLabel}`
@@ -2537,8 +2862,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         </span>
                       </div>
 
-                      {(displayedPrice >= GTA_PROMO_THRESHOLD_EUR ||
-                        activeProduct.id === GTA_PROMO_PACK_ID) && (
+                      {!isNightGarageModal &&
+                        (displayedPrice >= GTA_PROMO_THRESHOLD_EUR ||
+                          activeProduct.id === GTA_PROMO_PACK_ID) && (
                         <div className="p-3 rounded-xl bg-gradient-to-r from-[#1a0633] via-[#2d0b55]/90 to-[#120424] border border-[#ff2fb3]/60 flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-extrabold text-white">
                             🎮 GTA 6 offert avec ce produit
@@ -2616,12 +2942,22 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         </div>
                       )}
 
-                      <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                      <p
+                        className={`text-xs sm:text-sm leading-relaxed ${
+                          isNightGarageModal ? 'text-pink-100' : 'text-neutral-300'
+                        }`}
+                      >
                         {activeVariant?.summary || activeProduct.shortDesc}
                       </p>
 
                       {activeProduct.longDesc && (
-                        <p className="text-xs text-neutral-400 leading-relaxed whitespace-pre-line bg-neutral-900/60 border border-neutral-800/80 rounded-xl p-3.5">
+                        <p
+                          className={`text-xs leading-relaxed whitespace-pre-line border rounded-xl p-3.5 ${
+                            isNightGarageModal
+                              ? 'bg-[#2d0b55]/60 border-[#ff2fb3]/40 text-pink-100'
+                              : 'bg-neutral-900/60 border-neutral-800/80 text-neutral-400'
+                          }`}
+                        >
                           {activeProduct.longDesc}
                         </p>
                       )}
@@ -2632,7 +2968,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         if (!modulesList || modulesList.length === 0) return null;
                         return (
                           <div className="space-y-3">
-                            <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                            <span
+                              className={`text-xs font-bold uppercase tracking-wider block ${
+                                isNightGarageModal ? 'text-[#ff6ec7]' : 'text-amber-400'
+                              }`}
+                            >
                               Détail des modules mousse inclus
                               {activeVariant ? ` (${activeVariant.versionLabel})` : ''} :
                             </span>
@@ -2640,13 +2980,25 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               {modulesList.map((mod) => (
                                 <div
                                   key={mod.title}
-                                  className="p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 space-y-1.5"
+                                  className={`p-3.5 rounded-xl border space-y-1.5 ${
+                                    isNightGarageModal
+                                      ? 'bg-[#2d0b55]/60 border-[#ff2fb3]/40'
+                                      : 'bg-neutral-900/70 border-neutral-800'
+                                  }`}
                                 >
                                   <h4 className="text-xs font-bold text-white">{mod.title}</h4>
-                                  <ul className="space-y-1 text-[11px] text-neutral-300">
+                                  <ul
+                                    className={`space-y-1 text-[11px] ${
+                                      isNightGarageModal ? 'text-pink-100' : 'text-neutral-300'
+                                    }`}
+                                  >
                                     {mod.items.map((line, i) => (
                                       <li key={i} className="flex items-start gap-1.5">
-                                        <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
+                                        <CheckCircle2
+                                          className={`w-3 h-3 shrink-0 mt-0.5 ${
+                                            isNightGarageModal ? 'text-[#22e4ff]' : 'text-emerald-400'
+                                          }`}
+                                        />
                                         <span>{line}</span>
                                       </li>
                                     ))}
@@ -2658,14 +3010,32 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         );
                       })()}
 
-                      <div className="space-y-2">
-                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
+                      <div
+                        className={`space-y-2 ${
+                          isNightGarageModal
+                            ? 'p-3.5 rounded-2xl bg-[#2d0b55]/60 border border-[#ff2fb3]/40'
+                            : ''
+                        }`}
+                      >
+                        <span
+                          className={`text-xs font-bold uppercase tracking-wider block ${
+                            isNightGarageModal ? 'text-white' : 'text-neutral-300'
+                          }`}
+                        >
                           Caractéristiques communes :
                         </span>
-                        <ul className="space-y-1.5 text-xs text-neutral-300">
+                        <ul
+                          className={`space-y-1.5 text-xs ${
+                            isNightGarageModal ? 'text-pink-100' : 'text-neutral-300'
+                          }`}
+                        >
                           {activeProduct.specs.map((spec, idx) => (
                             <li key={idx} className="flex items-start gap-2">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                              <CheckCircle2
+                                className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${
+                                  isNightGarageModal ? 'text-[#22e4ff]' : 'text-emerald-400'
+                                }`}
+                              />
                               <span>{spec}</span>
                             </li>
                           ))}
@@ -2674,7 +3044,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
                       {activeProduct.documents && activeProduct.documents.length > 0 && (
                         <div className="space-y-2 pt-1">
-                          <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
+                          <span
+                            className={`text-xs font-bold uppercase tracking-wider block ${
+                              isNightGarageModal ? 'text-pink-100' : 'text-neutral-300'
+                            }`}
+                          >
                             Documents à télécharger
                           </span>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2684,13 +3058,25 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                 href={doc.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-400/50 text-xs text-neutral-200 transition-colors"
+                                className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-xs transition-colors ${
+                                  isNightGarageModal
+                                    ? 'bg-[#2d0b55]/60 hover:bg-[#2d0b55]/90 border-[#ff2fb3]/40 hover:border-[#22e4ff] text-pink-50'
+                                    : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-800 hover:border-amber-400/50 text-neutral-200'
+                                }`}
                               >
                                 <span className="flex items-center gap-2 min-w-0">
-                                  <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                                  <FileText
+                                    className={`w-4 h-4 shrink-0 ${
+                                      isNightGarageModal ? 'text-[#ff6ec7]' : 'text-amber-400'
+                                    }`}
+                                  />
                                   <span className="truncate font-medium">{doc.label}</span>
                                 </span>
-                                <ExternalLink className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                                <ExternalLink
+                                  className={`w-3.5 h-3.5 shrink-0 ${
+                                    isNightGarageModal ? 'text-[#22e4ff]' : 'text-neutral-400'
+                                  }`}
+                                />
                               </a>
                             ))}
                           </div>
@@ -2720,20 +3106,38 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             modalShippingNote ||
                             modalRelayPrice !== undefined ||
                             modalHomePrice !== undefined) && (
-                            <div className="pt-2 space-y-1.5 text-xs text-neutral-400">
+                            <div
+                              className={`space-y-1.5 text-xs ${
+                                isNightGarageModal
+                                  ? 'p-3.5 rounded-2xl bg-[#2d0b55]/60 border border-[#ff2fb3]/40 text-pink-100'
+                                  : 'pt-2 text-neutral-400'
+                              }`}
+                            >
                               {activeProduct.compatibility && (
                                 <div>
-                                  <strong className="text-neutral-200">Compatibilité :</strong>{' '}
+                                  <strong
+                                    className={isNightGarageModal ? 'text-white' : 'text-neutral-200'}
+                                  >
+                                    Compatibilité :
+                                  </strong>{' '}
                                   {activeProduct.compatibility}
                                 </div>
                               )}
                               {displayedWeightKg !== undefined && (
                                 <div>
-                                  <strong className="text-neutral-200">Poids produit :</strong>{' '}
+                                  <strong
+                                    className={isNightGarageModal ? 'text-white' : 'text-neutral-200'}
+                                  >
+                                    Poids produit :
+                                  </strong>{' '}
                                   {formatWeightKg(displayedWeightKg)}
                                   {activeProduct.weightNote ? ` (${activeProduct.weightNote})` : ''}
                                   {computedShipping && (
-                                    <span className="text-neutral-500">
+                                    <span
+                                      className={
+                                        isNightGarageModal ? 'text-purple-200/80' : 'text-neutral-500'
+                                      }
+                                    >
                                       {' '}
                                       · ~{formatWeightKg(computedShipping.packedWeightKg)} emballé (+10 %)
                                     </span>
@@ -2742,19 +3146,38 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               )}
                               {displayedWarranty && (
                                 <div>
-                                  <strong className="text-neutral-200">Garantie :</strong> {displayedWarranty}
+                                  <strong
+                                    className={isNightGarageModal ? 'text-white' : 'text-neutral-200'}
+                                  >
+                                    Garantie :
+                                  </strong>{' '}
+                                  {displayedWarranty}
                                 </div>
                               )}
                               {(modalShippingNote ||
                                 modalRelayPrice !== undefined ||
                                 modalHomePrice !== undefined) && (
-                                <div className="pt-1 text-neutral-300">
-                                  <strong className="text-neutral-200">Livraison :</strong>{' '}
+                                <div
+                                  className={`pt-1 ${
+                                    isNightGarageModal ? 'text-pink-100' : 'text-neutral-300'
+                                  }`}
+                                >
+                                  <strong
+                                    className={isNightGarageModal ? 'text-white' : 'text-neutral-200'}
+                                  >
+                                    Livraison :
+                                  </strong>{' '}
                                   <span>Main propre MEL : 0 €</span>
                                   {modalShippingNote && (
                                     <span>
                                       {' · '}
-                                      <strong className="text-amber-300">{modalShippingNote}</strong>
+                                      <strong
+                                        className={
+                                          isNightGarageModal ? 'text-[#22e4ff]' : 'text-amber-300'
+                                        }
+                                      >
+                                        {modalShippingNote}
+                                      </strong>
                                     </span>
                                   )}
                                   {modalRelayPrice !== undefined && (
@@ -2763,7 +3186,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                       {modalRelayPrice === 0 || displayedPrice >= 150 ? (
                                         <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
                                       ) : (
-                                        <strong className="text-amber-300 tabular-nums">
+                                        <strong
+                                          className={`tabular-nums ${
+                                            isNightGarageModal ? 'text-[#ff6ec7]' : 'text-amber-300'
+                                          }`}
+                                        >
                                           {formatEuro(modalRelayPrice)}{' '}
                                           <span className="text-emerald-400 font-normal">
                                             (offert dès 150 €*)
@@ -2775,7 +3202,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                   {modalHomePrice !== undefined && (
                                     <span>
                                       {' · '}À domicile :{' '}
-                                      <strong className="text-amber-300 tabular-nums">
+                                      <strong
+                                        className={`tabular-nums ${
+                                          isNightGarageModal ? 'text-[#ff6ec7]' : 'text-amber-300'
+                                        }`}
+                                      >
                                         {formatEuro(modalHomePrice)}
                                       </strong>
                                     </span>
@@ -2789,13 +3220,27 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     </div>
 
                     {/* Purchase Controls */}
-                    <div className="pt-4 border-t border-neutral-800 flex items-center gap-3">
-                      <div className="flex items-center bg-neutral-900 border border-neutral-800 rounded-xl">
+                    <div
+                      className={`pt-4 border-t flex flex-wrap items-center gap-3 ${
+                        isNightGarageModal ? 'border-[#ff2fb3]/40' : 'border-neutral-800'
+                      }`}
+                    >
+                      <div
+                        className={`flex items-center border rounded-xl ${
+                          isNightGarageModal
+                            ? 'bg-[#2d0b55]/60 border-[#ff2fb3]/40'
+                            : 'bg-neutral-900 border-neutral-800'
+                        }`}
+                      >
                         <button
                           type="button"
                           onClick={() => setModalQty((q) => Math.max(1, q - 1))}
                           aria-label="Diminuer la quantité"
-                          className="p-3 text-neutral-400 hover:text-white cursor-pointer"
+                          className={`p-3 cursor-pointer ${
+                            isNightGarageModal
+                              ? 'text-pink-100 hover:text-white'
+                              : 'text-neutral-400 hover:text-white'
+                          }`}
                         >
                           <Minus className="w-3.5 h-3.5" />
                         </button>
@@ -2806,7 +3251,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           type="button"
                           onClick={() => setModalQty((q) => q + 1)}
                           aria-label="Augmenter la quantité"
-                          className="p-3 text-neutral-400 hover:text-white cursor-pointer"
+                          className={`p-3 cursor-pointer ${
+                            isNightGarageModal
+                              ? 'text-pink-100 hover:text-white'
+                              : 'text-neutral-400 hover:text-white'
+                          }`}
                         >
                           <Plus className="w-3.5 h-3.5" />
                         </button>
@@ -2850,10 +3299,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           closeProductModal();
                           setCartOpen(true);
                         }}
-                        className="flex-1 py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                        className={`flex-1 min-w-[200px] py-3 px-5 rounded-xl font-bold text-xs tracking-wide transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                          isNightGarageModal
+                            ? 'gta-neon-pulse-btn bg-gradient-to-r from-[#ff2fb3] via-[#c026d3] to-[#6d28d9] hover:brightness-110 text-white font-extrabold'
+                            : 'bg-amber-400 hover:bg-amber-300 text-neutral-950'
+                        }`}
                       >
                         <ShoppingCart className="w-4 h-4" />
-                        <span>Ajouter à mon panier ({formatEuro(displayedPrice * modalQty)})</span>
+                        <span>Ajouter au panier ({formatEuro(displayedPrice * modalQty)})</span>
                       </button>
                     </div>
                   </div>
@@ -2862,7 +3315,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             })()}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================= */}
       {/* SLIDE-OVER CART & ORDER REQUEST DRAWER                    */}
