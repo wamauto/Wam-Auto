@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Package } from 'lucide-react';
 import { ToolProduct } from '../../types';
 import { getPackComponentItems, PackComponentVisualItem } from '../../data/toolsData';
+import { GTA_PROMO_PACK_ID } from '../../data/gtaPromo';
 
 interface PackVisualProps {
   pack: ToolProduct;
@@ -111,14 +112,22 @@ export const PackVisual: React.FC<PackVisualProps> = ({
   const displayedFour = items.slice(0, 4);
   const extraCount = items.length > 4 ? items.length - 4 : 0;
 
+  const isNightGarage = pack.id === GTA_PROMO_PACK_ID;
+
   return (
     <div
       className={`aspect-square w-full rounded-2xl p-[3px] bg-gradient-to-br from-[#C8102E] via-emerald-600/65 to-[#15803d] shadow-md overflow-hidden select-none ${className}`}
     >
       <div className="w-full h-full bg-white rounded-[13px] flex flex-col justify-between overflow-hidden">
-        {/* Top Christmas Banner */}
-        <div className="bg-[#C8102E] text-white font-display font-extrabold text-[10px] sm:text-xs uppercase tracking-[0.14em] text-center py-1 sm:py-1.5 px-2 shrink-0">
-          PACK NOËL
+        {/* Top Banner */}
+        <div
+          className={`text-white font-display font-extrabold text-[10px] sm:text-xs uppercase tracking-[0.14em] text-center py-1 sm:py-1.5 px-2 shrink-0 ${
+            isNightGarage
+              ? 'bg-gradient-to-r from-[#5b21b6] via-[#7c3aed] to-[#4c1d95]'
+              : 'bg-[#C8102E]'
+          }`}
+        >
+          {isNightGarage ? 'PACK NIGHT GARAGE' : 'PACK NOËL'}
         </div>
 
         {/* Center Product Photos Grid */}
