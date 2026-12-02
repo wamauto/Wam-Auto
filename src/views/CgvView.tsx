@@ -111,7 +111,16 @@ export const CgvView: React.FC<CgvViewProps> = ({ onNavigate }) => {
       title: 'Médiation de la consommation',
       content: (
         <p className="text-xs leading-relaxed">
-          En cas de litige non résolu à l'amiable, le client consommateur peut recourir gratuitement à un médiateur de la consommation : <strong>[MÉDIATEUR À COMPLÉTER]</strong>.
+          Conformément aux articles L.612-1 et suivants du Code de la consommation, en cas de litige non résolu par une réclamation écrite préalable auprès de WAM Auto, le client consommateur peut recourir gratuitement au médiateur de la consommation suivant : <strong>CM2C – Centre de la Médiation de la Consommation de Conciliateurs de Justice</strong>, 49 rue de Ponthieu, 75008 Paris – site internet :{' '}
+          <a
+            href="https://www.cm2c.net"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-amber-400 underline"
+          >
+            www.cm2c.net
+          </a>{' '}
+          (saisine en ligne).
         </p>
       ),
     },

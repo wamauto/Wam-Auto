@@ -73,6 +73,17 @@ export const CguView: React.FC<CguViewProps> = ({ onNavigate }) => {
                 www.hostinger.fr
               </a>
             </div>
+            <div>
+              <strong>Médiateur de la consommation :</strong> CM2C, 49 rue de Ponthieu, 75008 Paris –{' '}
+              <a
+                href="https://www.cm2c.net"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-amber-400 underline"
+              >
+                www.cm2c.net
+              </a>
+            </div>
           </div>
         </section>
 

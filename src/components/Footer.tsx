@@ -112,6 +112,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   Politique de Confidentialité (RGPD)
                 </button>
               </li>
+              <li>
+                <a
+                  href="https://www.cm2c.net"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-amber-400 transition-colors text-left text-xs text-neutral-400 inline-block"
+                >
+                  Médiation de la consommation : CM2C
+                </a>
+              </li>
             </ul>
           </div>
 
