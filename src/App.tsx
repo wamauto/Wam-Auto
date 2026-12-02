@@ -16,6 +16,7 @@ import { ContactView } from './views/ContactView';
 import { RgpdView } from './views/RgpdView';
 import { CguView } from './views/CguView';
 import { CgvView } from './views/CgvView';
+import { OrderConfirmationView } from './views/OrderConfirmationView';
 import { NotFoundView } from './views/NotFoundView';
 import { CityMechanicView } from './views/CityMechanicView';
 import { CookieBanner } from './components/CookieBanner';
@@ -51,7 +52,42 @@ export default function App() {
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>('09:00');
   const [selectedMaintenanceItems, setSelectedMaintenanceItems] = useState<string[]>([]);
   const [customRequestNote, setCustomRequestNote] = useState<string>('');
-  const [cart, setCart] = useState<ToolCartItem[]>([]);
+  const [cart, setCart] = useState<ToolCartItem[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = window.localStorage.getItem('wam_auto_tool_cart_v1');
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(
+        (entry): entry is ToolCartItem =>
+          Boolean(
+            entry &&
+              entry.product &&
+              typeof entry.product.id === 'string' &&
+              typeof entry.product.price === 'number' &&
+              typeof entry.quantity === 'number' &&
+              entry.quantity > 0
+          )
+      );
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem('wam_auto_tool_cart_v1', JSON.stringify(cart));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart]);
+
+  const handleClearCart = useCallback(() => {
+    setCart([]);
+  }, []);
+
   const [cartOpen, setCartOpen] = useState(false);
   const [outillageScrollTarget, setOutillageScrollTarget] = useState<string | null>(null);
   const [outillageSortTarget, setOutillageSortTarget] = useState<OutillageSortOption | null>(null);
@@ -271,6 +307,13 @@ export default function App() {
 
         {currentPage === 'cgv' && (
           <CgvView onNavigate={navigateTo} />
+        )}
+
+        {currentPage === 'commande-confirmee' && (
+          <OrderConfirmationView
+            onNavigate={navigateTo}
+            onClearCart={handleClearCart}
+          />
         )}
 
         {currentPage === '404' && (

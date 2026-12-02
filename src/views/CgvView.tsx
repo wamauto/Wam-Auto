@@ -41,7 +41,7 @@ export const CgvView: React.FC<CgvViewProps> = ({ onNavigate }) => {
       content: (
         <div className="space-y-2 text-xs leading-relaxed">
           <p>
-            Pour l'outillage et les pièces, le client sélectionne les articles dans son panier, renseigne ses coordonnées et son mode de livraison, puis valide sa demande de commande. La commande devient ferme après confirmation de disponibilité et réception du règlement.
+            Pour l'outillage et les pièces, le client sélectionne les articles dans son panier, renseigne ses coordonnées et son mode de livraison, puis peut régler sa commande directement par <strong>paiement en ligne sécurisé par carte bancaire via Stripe</strong> (CB, Visa, Mastercard — les données bancaires sont chiffrées et ne transitent jamais par WAM Auto) ou, lorsque ce mode est choisi, effectuer le règlement lors de la <strong>remise en main propre</strong>. La commande devient ferme après confirmation de disponibilité et encaissement effectif du règlement.
           </p>
           <p>
             Pour les prestations à domicile, la réservation s'effectue par formulaire ou par téléphone avec confirmation du créneau et du tarif applicable. Le paiement des prestations est exigible à l'issue de l'intervention (hors cas « Pas de connexion = pas facturé »), ou selon les modalités convenues lors du devis pour les commandes de pièces spécifiques.

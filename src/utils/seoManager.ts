@@ -37,6 +37,7 @@ const STATIC_PAGE_PATHS: Record<Exclude<PageView, '404'>, string> = {
   cgu: '/mentions-legales',
   cgv: '/cgv',
   rgpd: '/confidentialite',
+  'commande-confirmee': '/commande-confirmee',
   'city-roubaix': '/mecanicien-domicile-roubaix',
   'city-tourcoing': '/mecanicien-domicile-tourcoing',
   'city-lille': '/mecanicien-domicile-lille',
@@ -66,6 +67,7 @@ const PATH_TO_PAGE: Record<string, PageView> = {
   '/mentions-legales': 'cgu',
   '/cgv': 'cgv',
   '/confidentialite': 'rgpd',
+  '/commande-confirmee': 'commande-confirmee',
   '/mecanicien-domicile-roubaix': 'city-roubaix',
   '/mecanicien-domicile-tourcoing': 'city-tourcoing',
   '/mecanicien-domicile-lille': 'city-lille',
@@ -312,6 +314,10 @@ export function updateSeoHead(page: PageView, product?: ToolProduct | null) {
   } else if (page === 'rgpd') {
     title = 'Politique de Confidentialité (RGPD) | WAM Auto';
     description = 'Politique de protection des données personnelles et gestion des cookies de WAM Auto.';
+  } else if (page === 'commande-confirmee') {
+    title = 'Confirmation de commande | WAM Auto';
+    description = 'Confirmation de paiement et suivi de votre commande d’outillage WAM Auto.';
+    robots = 'noindex, nofollow';
   } else if (page === '404') {
     title = 'Page introuvable (404) | WAM Auto';
     description = 'La page demandée est introuvable. Retrouvez nos services de mécanique à domicile, diagnostic et outillage.';

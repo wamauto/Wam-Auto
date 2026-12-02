@@ -47,6 +47,9 @@ import {
   ArrowLeft,
   Tag,
   TreePine,
+  CreditCard,
+  Lock,
+  Loader2,
 } from 'lucide-react';
 import { FestiveCornerOrnament, FestiveGarlandBar } from '../components/FestiveDecor';
 import { ToolPacksSection } from '../components/outillage/ToolPacksSection';
@@ -248,9 +251,39 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     notes: '',
   });
   const [isOrdering, setIsOrdering] = useState(false);
+  const [isRedirectingToStripe, setIsRedirectingToStripe] = useState(false);
+  const [stripeEnabled, setStripeEnabled] = useState(false);
+  const [paymentCanceledNotice, setPaymentCanceledNotice] = useState(false);
   const [orderSubmitted, setOrderSubmitted] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [gtaConsole, setGtaConsole] = useState<GtaConsoleChoice | ''>('');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/payment-status')
+      .then((res) => (res.ok ? res.json() : { stripeEnabled: false }))
+      .then((data) => {
+        if (!cancelled) {
+          setStripeEnabled(Boolean(data?.stripeEnabled));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStripeEnabled(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('paiement') === 'annule') {
+      setPaymentCanceledNotice(true);
+    }
+  }, []);
 
   // Dynamic facets computed from TOOLS_CATALOG
   const availableBrands = useMemo(() => {
@@ -529,54 +562,48 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     scrollToSection('catalogue-produits');
   };
 
-  const handleOrderSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setOrderError('');
+  const canPayWithStripe =
+    stripeEnabled &&
+    (deliveryMode === 'pickup' || deliveryMode === 'relay') &&
+    selectedShippingCost !== null;
 
+  const validateCheckoutForm = (): string | null => {
     if (cart.length === 0) {
-      setOrderError('Votre panier est vide.');
-      return;
+      return 'Votre panier est vide.';
     }
     if (!orderForm.fullName.trim() || orderForm.fullName.trim().length < 2) {
-      setOrderError('Veuillez renseigner votre nom complet.');
-      return;
+      return 'Veuillez renseigner votre nom complet.';
     }
     const phoneClean = orderForm.phone.replace(/[\s.-]/g, '');
     if (!/^(?:(?:\+|00)33|0)[1-9]\d{8}$/.test(phoneClean)) {
-      setOrderError('Veuillez saisir un numéro de téléphone valide (ex: 06 12 34 56 78).');
-      return;
+      return 'Veuillez saisir un numéro de téléphone valide (ex: 06 12 34 56 78).';
     }
     if (!orderForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(orderForm.email.trim())) {
-      setOrderError('Veuillez saisir une adresse email valide.');
-      return;
+      return 'Veuillez saisir une adresse email valide.';
     }
     if (!orderForm.city.trim()) {
-      setOrderError(
-        deliveryMode === 'relay'
-          ? 'Veuillez indiquer votre ville, code postal ou Point Relais Mondial Relay.'
-          : 'Veuillez indiquer votre ville ou adresse de livraison/retrait.'
-      );
-      return;
+      return deliveryMode === 'relay'
+        ? 'Veuillez indiquer votre ville, code postal ou Point Relais Mondial Relay.'
+        : 'Veuillez indiquer votre ville ou adresse de livraison/retrait.';
     }
     if (deliveryMode === 'pickup' && melCheck.status !== 'in_mel') {
-      setOrderError(
+      return (
         melCheck.message ||
-          'Impossible : la remise en main propre (0 €) est réservée uniquement aux communes et codes postaux de la Métropole Européenne de Lille (MEL).'
+        'Impossible : la remise en main propre (0 €) est réservée uniquement aux communes et codes postaux de la Métropole Européenne de Lille (MEL).'
       );
-      return;
     }
     if (gtaUnlocked && !gtaConsole) {
-      setOrderError(
-        'Veuillez choisir votre console (PS5 ou Xbox Series) pour recevoir votre GTA 6 offert.'
-      );
-      return;
+      return 'Veuillez choisir votre console (PS5 ou Xbox Series) pour recevoir votre GTA 6 offert.';
     }
+    return null;
+  };
 
-    setIsOrdering(true);
-    trackEvent('tool_order_submitted', { total: cartTotal, itemCount: totalItemsInCart });
-
+  const dispatchOrderToFormbold = async (stripeHeaderPrefix?: string) => {
     const itemsSummary = cart
-      .map((i) => `- ${i.quantity}x ${i.product.name} [${i.product.brand} / ${i.product.sku}] (${formatEuro(i.product.price)} u.)`)
+      .map(
+        (i) =>
+          `- ${i.quantity}x ${i.product.name} [${i.product.brand} / ${i.product.sku}] (${formatEuro(i.product.price)} u.)`
+      )
       .join('\n');
 
     const deliveryLabel =
@@ -596,37 +623,60 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       ? `\nCADEAU : GTA 6 offert – console : ${gtaConsole}`
       : '';
 
-    try {
-      const formPayload = new FormData();
-      formPayload.append('type', 'COMMANDE OUTILLAGE WAM AUTO');
-      formPayload.append('name', orderForm.fullName.trim());
-      formPayload.append('phone', orderForm.phone.trim());
-      formPayload.append('email', orderForm.email.trim());
-      formPayload.append('cityPostalCode', orderForm.city.trim());
-      formPayload.append('deliveryMode', deliveryLabel);
-      if (gtaUnlocked && gtaConsole) {
-        formPayload.append('gta6Console', gtaConsole);
-      }
-      formPayload.append(
-        'message',
-        `COMMANDE OUTILLAGE (${totalItemsInCart} articles · Sous-total: ${formatEuro(cartSubtotal)}${
-          christmasDiscount > 0
-            ? ` · Remise Noël -5% (≥300€): -${formatEuro(christmasDiscount)}`
-            : gtaUnlocked
-              ? ` · GTA 6 offert (${gtaConsole}) : 0,00 €`
-              : ''
-        } · Livraison: ${deliveryLabel} · Total: ${
-          selectedShippingCost !== null
-            ? formatEuro(cartTotal)
-            : `${formatEuro(cartSubtotal - christmasDiscount)} + frais sur devis`
-        })${gtaGiftSummary}\n\nArticles:\n${itemsSummary}\n\nRemarques client: ${orderForm.notes || 'Aucune'}`
-      );
+    const messagePrefix = stripeHeaderPrefix ? `${stripeHeaderPrefix}\n\n` : '';
 
-      await fetch('https://formbold.com/s/oeYw5', {
-        method: 'POST',
-        body: formPayload,
-        headers: { Accept: 'application/json' },
-      });
+    const formPayload = new FormData();
+    formPayload.append(
+      'type',
+      stripeHeaderPrefix
+        ? `COMMANDE OUTILLAGE WAM AUTO — ${stripeHeaderPrefix}`
+        : 'COMMANDE OUTILLAGE WAM AUTO'
+    );
+    formPayload.append('name', orderForm.fullName.trim());
+    formPayload.append('phone', orderForm.phone.trim());
+    formPayload.append('email', orderForm.email.trim());
+    formPayload.append('cityPostalCode', orderForm.city.trim());
+    formPayload.append('deliveryMode', deliveryLabel);
+    if (gtaUnlocked && gtaConsole) {
+      formPayload.append('gta6Console', gtaConsole);
+    }
+    formPayload.append(
+      'message',
+      `${messagePrefix}COMMANDE OUTILLAGE (${totalItemsInCart} articles · Sous-total: ${formatEuro(cartSubtotal)}${
+        christmasDiscount > 0
+          ? ` · Remise Noël -5% (≥300€): -${formatEuro(christmasDiscount)}`
+          : gtaUnlocked
+            ? ` · GTA 6 offert (${gtaConsole}) : 0,00 €`
+            : ''
+      } · Livraison: ${deliveryLabel} · Total: ${
+        selectedShippingCost !== null
+          ? formatEuro(cartTotal)
+          : `${formatEuro(cartSubtotal - christmasDiscount)} + frais sur devis`
+      })${gtaGiftSummary}\n\nArticles:\n${itemsSummary}\n\nRemarques client: ${orderForm.notes || 'Aucune'}`
+    );
+
+    await fetch('https://formbold.com/s/oeYw5', {
+      method: 'POST',
+      body: formPayload,
+      headers: { Accept: 'application/json' },
+    });
+  };
+
+  const handleOrderSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOrderError('');
+
+    const validationError = validateCheckoutForm();
+    if (validationError) {
+      setOrderError(validationError);
+      return;
+    }
+
+    setIsOrdering(true);
+    trackEvent('tool_order_submitted', { total: cartTotal, itemCount: totalItemsInCart });
+
+    try {
+      await dispatchOrderToFormbold();
     } catch (err) {
       console.warn('Order submission dispatch:', err);
     } finally {
@@ -634,6 +684,75 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       setOrderSubmitted(true);
       setCart([]);
       setGtaConsole('');
+    }
+  };
+
+  const handleStripeCheckout = async () => {
+    setOrderError('');
+
+    const validationError = validateCheckoutForm();
+    if (validationError) {
+      setOrderError(validationError);
+      return;
+    }
+
+    if (!canPayWithStripe) {
+      setOrderError(
+        'Le paiement en ligne par carte est disponible uniquement pour le Point Relais ou la remise en main propre.'
+      );
+      return;
+    }
+
+    setIsRedirectingToStripe(true);
+    trackEvent('checkout_started', {
+      total: cartTotal,
+      itemCount: totalItemsInCart,
+      deliveryMode,
+    });
+
+    try {
+      await dispatchOrderToFormbold('PAIEMENT EN LIGNE STRIPE EN COURS');
+    } catch (err) {
+      console.warn('Order pre-payment notification dispatch:', err);
+    }
+
+    try {
+      const response = await fetch('/api/create-checkout-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: cart.map((item) => ({
+            id: item.product.id,
+            quantity: item.quantity,
+          })),
+          deliveryMode,
+          customer: {
+            fullName: orderForm.fullName.trim(),
+            email: orderForm.email.trim(),
+            phone: orderForm.phone.trim(),
+            city: orderForm.city.trim(),
+          },
+          gtaConsole: gtaUnlocked ? gtaConsole : undefined,
+          notes: orderForm.notes.trim(),
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || typeof data?.url !== 'string' || !data.url.startsWith('https://')) {
+        setOrderError(
+          data?.error ||
+            'Impossible de lancer le paiement en ligne par carte. Vous pouvez réessayer ou envoyer votre commande sans payer.'
+        );
+        setIsRedirectingToStripe(false);
+        return;
+      }
+
+      window.location.href = data.url;
+    } catch {
+      setOrderError(
+        'Erreur réseau lors de la connexion au paiement sécurisé. Vous pouvez réessayer ou envoyer votre commande sans payer.'
+      );
+      setIsRedirectingToStripe(false);
     }
   };
 
@@ -829,6 +948,39 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
   return (
     <div className="space-y-12 pb-24 pt-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      {paymentCanceledNotice && (
+        <div
+          role="status"
+          className="rounded-2xl border border-amber-400/50 bg-amber-400/10 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-100"
+        >
+          <div className="flex items-center gap-2.5">
+            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="font-semibold">
+              Paiement annulé, votre panier est conservé.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {totalItemsInCart > 0 && (
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer transition-colors"
+              >
+                Voir mon panier ({totalItemsInCart})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setPaymentCanceledNotice(false)}
+              aria-label="Fermer ce message"
+              className="p-1 text-amber-200/80 hover:text-white cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Dedicated Indexable Product Page when visited via /outillage/<slug> */}
       {routeProduct && !activeProduct && (() => {
         const isPackRoute = Boolean(routeProduct.isPack);
@@ -3350,6 +3502,22 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
             {/* Drawer Body */}
             <div className="p-5 flex-1 space-y-6">
+              {paymentCanceledNotice && (
+                <div className="p-3 rounded-xl bg-amber-400/10 border border-amber-400/40 text-xs text-amber-200 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 font-medium">
+                    <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>Paiement annulé, votre panier est conservé.</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentCanceledNotice(false)}
+                    aria-label="Fermer"
+                    className="text-amber-300 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
               {orderSubmitted ? (
                 <div className="py-10 text-center space-y-4">
                   <div className="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
@@ -3836,20 +4004,71 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400 resize-none"
                     />
 
-                    <button
-                      type="submit"
-                      disabled={isOrdering || (deliveryMode === 'pickup' && isPickupImpossible)}
-                      className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Send className="w-4 h-4" />
-                      <span>
-                        {deliveryMode === 'pickup' && isPickupImpossible
-                          ? 'Main propre impossible (hors MEL)'
-                          : isOrdering
-                            ? 'Envoi en cours...'
-                            : 'Envoyer ma commande'}
-                      </span>
-                    </button>
+                    {canPayWithStripe ? (
+                      <div className="space-y-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={handleStripeCheckout}
+                          disabled={
+                            isOrdering ||
+                            isRedirectingToStripe ||
+                            (deliveryMode === 'pickup' && isPickupImpossible)
+                          }
+                          className="w-full py-4 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-extrabold text-sm tracking-wide transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          {isRedirectingToStripe ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>Redirection vers Stripe…</span>
+                            </>
+                          ) : deliveryMode === 'pickup' && isPickupImpossible ? (
+                            <span>Main propre impossible (hors MEL)</span>
+                          ) : (
+                            <>
+                              <CreditCard className="w-4 h-4 shrink-0" />
+                              <span>💳 Payer en ligne par carte — {formatEuro(cartTotal)}</span>
+                            </>
+                          )}
+                        </button>
+
+                        <p className="text-[11px] text-neutral-400 flex items-center justify-center gap-1.5 text-center">
+                          <Lock className="w-3 h-3 text-emerald-400 shrink-0" />
+                          <span>Paiement sécurisé par Stripe · CB, Visa, Mastercard</span>
+                        </p>
+
+                        <button
+                          type="submit"
+                          disabled={
+                            isOrdering ||
+                            isRedirectingToStripe ||
+                            (deliveryMode === 'pickup' && isPickupImpossible)
+                          }
+                          className="w-full py-2.5 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-200 font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5 text-neutral-400" />
+                          <span>
+                            {isOrdering
+                              ? 'Envoi en cours...'
+                              : 'Ou envoyer une demande de commande sans payer'}
+                          </span>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="submit"
+                        disabled={isOrdering || (deliveryMode === 'pickup' && isPickupImpossible)}
+                        className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                      >
+                        <Send className="w-4 h-4" />
+                        <span>
+                          {deliveryMode === 'pickup' && isPickupImpossible
+                            ? 'Main propre impossible (hors MEL)'
+                            : isOrdering
+                              ? 'Envoi en cours...'
+                              : 'Envoyer ma commande'}
+                        </span>
+                      </button>
+                    )}
 
                     <p className="text-[11px] text-neutral-400 text-center leading-relaxed pt-1">
                       En envoyant votre commande, vous acceptez nos{' '}

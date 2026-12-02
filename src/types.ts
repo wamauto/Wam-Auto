@@ -16,6 +16,7 @@ export type PageView =
   | 'cgu'
   | 'cgv'
   | 'rgpd'
+  | 'commande-confirmee'
   | '404'
   | CityPageId;
 
