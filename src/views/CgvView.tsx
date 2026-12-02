@@ -157,6 +157,23 @@ export const CgvView: React.FC<CgvViewProps> = ({ onNavigate }) => {
         </p>
       ),
     },
+    {
+      num: 11,
+      title: 'Opération promotionnelle « GTA 6 offert »',
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed">
+          <p>
+            Du lancement de l’opération jusqu’au <strong>31 décembre 2026</strong> et dans la limite des <strong>10 premiers jeux disponibles</strong>, WAM Auto offre un exemplaire du jeu vidéo <strong>GTA 6</strong> (édition Standard, version <strong>PS5</strong> ou <strong>Xbox Series X|S</strong> au choix du client, valeur indicative 79,99 €) pour toute commande d’outillage atteignant un sous-total d’articles d’au moins <strong>500 €</strong> (hors frais de livraison) ou comprenant le <strong>Pack Night Garage</strong>.
+          </p>
+          <p>
+            L’offre est limitée à <strong>1 jeu par commande</strong> et est strictement <strong>non cumulable avec la remise de -5 %</strong> (applicable uniquement aux commandes comprises entre 300 € et 499,99 € hors Pack Night Garage). Le choix de la console (PS5 ou Xbox Series) doit être renseigné au moment de la validation du panier.
+          </p>
+          <p>
+            Le jeu est remis au client en version physique ou par code numérique officiel après validation définitive et encaissement intégral du paiement de la commande. En cas d’exercice du droit de rétractation ramenant le montant conservé de la commande sous le seuil d’éligibilité de 500 € (ou en cas de retour du Pack Night Garage), le bénéfice du jeu offert est annulé et celui-ci doit être restitué non descellé / non activé (ou sa valeur de 79,99 € sera déduite du remboursement). <em>GTA VI est une marque de Take-Two Interactive / Rockstar Games ; WAM Auto n’est ni affilié ni partenaire.</em>
+          </p>
+        </div>
+      ),
+    },
   ];
 
   return (

@@ -25,6 +25,7 @@ import {
   TreePine
 } from 'lucide-react';
 import { FestiveCornerOrnament, FestiveGarlandBar } from '../components/FestiveDecor';
+import { GtaPromoBanner } from '../components/GtaPromoBanner';
 
 import heroAutomotiveDiagImg from '../assets/images/hero_automotive_diag_1790425202994.jpg';
 import valiseDiagnosticToolImg from '../assets/images/valise_diagnostic_tool_1790432794389.jpg';
@@ -36,12 +37,16 @@ interface HomeViewProps {
   onNavigate: (page: PageView) => void;
   onSelectService: (serviceId: ServiceTierId, motorType?: 'thermique' | 'hybride' | 'electrique', city?: string) => void;
   onOpenChristmasOffers?: () => void;
+  onSelectGtaPack?: () => void;
+  onViewToolsOver500?: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
   onNavigate,
   onSelectService,
   onOpenChristmasOffers,
+  onSelectGtaPack,
+  onViewToolsOver500,
 }) => {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
@@ -197,6 +202,31 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
       </section>
+
+      {/* ========================================================= */}
+      {/* 1B. OPÉRATION NIGHT GARAGE — GTA 6 OFFERT                 */}
+      {/* ========================================================= */}
+      <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <GtaPromoBanner
+          location="home"
+          onSelectPack={() => {
+            if (onSelectGtaPack) {
+              onSelectGtaPack();
+            } else {
+              onNavigate('outillage');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+          onViewToolsOver500={() => {
+            if (onViewToolsOver500) {
+              onViewToolsOver500();
+            } else {
+              onNavigate('outillage');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+        />
+      </div>
 
       {/* ========================================================= */}
       {/* 2. OUR DIFFERENCE SECTION (Directly mirroring reference)  */}

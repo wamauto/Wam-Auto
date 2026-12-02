@@ -11,7 +11,7 @@ import { HomeView } from './views/HomeView';
 import { AboutView } from './views/AboutView';
 import { ServicesView } from './views/ServicesView';
 import { EntretienView } from './views/EntretienView';
-import { OutillageView } from './views/OutillageView';
+import { OutillageView, OutillageSortOption } from './views/OutillageView';
 import { ContactView } from './views/ContactView';
 import { RgpdView } from './views/RgpdView';
 import { CguView } from './views/CguView';
@@ -24,6 +24,7 @@ import { COMPANY_INFO } from './data/servicesData';
 import { PDF_NOEL_PACKS } from './data/pdfPacksData';
 import { TOOLS_CATALOG } from './data/toolsData';
 import { CITY_PAGES_BY_ID } from './data/cityPagesData';
+import { GTA_PROMO_PACK_ID, GTA_PROMO_THRESHOLD_EUR } from './data/gtaPromo';
 import { trackEvent } from './utils/analytics';
 import {
   isCityPage,
@@ -53,6 +54,7 @@ export default function App() {
   const [cart, setCart] = useState<ToolCartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [outillageScrollTarget, setOutillageScrollTarget] = useState<string | null>(null);
+  const [outillageSortTarget, setOutillageSortTarget] = useState<OutillageSortOption | null>(null);
 
   const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -140,9 +142,20 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#070709] text-neutral-100 selection:bg-amber-400 selection:text-neutral-950 font-sans relative">
       <FestiveSnowOverlay />
-      {/* Top Banner Notice — Offres de Noël & Livraison Point Relais Offerte dès 150 €* */}
+      {/* Top Banner Notice — GTA 6 Offert + Offres de Noël & Livraison Point Relais Offerte dès 150 €* */}
       <div className="bg-gradient-to-r from-[#1a0b0e] via-[#131815] to-[#1a0b0e] border-b border-amber-400/35 text-[11px] text-neutral-100 py-2 px-4 text-center relative z-30">
         <div className="max-w-7xl mx-auto flex items-center justify-center gap-x-2.5 gap-y-1 flex-wrap">
+          <button
+            type="button"
+            onClick={() => {
+              trackEvent('gta_promo_cta_click', { cta: 'top_banner', location: 'header' });
+              navigateToOutillageSection('gta6-offert');
+            }}
+            className="gta-top-badge-pulse inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-gradient-to-r from-[#ff2fb3] to-[#4c1d95] border border-[#ff6ec7]/80 hover:brightness-110 text-white font-extrabold text-[11px] transition-all cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>🎮 GTA 6 OFFERT dès {GTA_PROMO_THRESHOLD_EUR} €</span>
+          </button>
+          <span aria-hidden="true" className="text-neutral-600 hidden sm:inline">·</span>
           <span className="inline-flex items-center gap-1.5 font-bold text-amber-300">
             <TreePine className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <Gift className="w-3.5 h-3.5 text-red-400 shrink-0" />
@@ -183,6 +196,14 @@ export default function App() {
             onNavigate={navigateTo}
             onSelectService={handleSelectService}
             onOpenChristmasOffers={() => navigateToOutillageSection('offres-noel')}
+            onSelectGtaPack={() => {
+              handleSelectProductSlug(GTA_PROMO_PACK_ID);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onViewToolsOver500={() => {
+              setOutillageSortTarget('price-desc');
+              navigateToOutillageSection('catalogue-produits');
+            }}
           />
         )}
 
@@ -213,6 +234,8 @@ export default function App() {
             setCartOpen={setCartOpen}
             initialScrollTarget={outillageScrollTarget}
             onClearScrollTarget={() => setOutillageScrollTarget(null)}
+            initialSortBy={outillageSortTarget}
+            onClearInitialSortBy={() => setOutillageSortTarget(null)}
             selectedProductSlug={selectedProductSlug}
             onSelectProductSlug={handleSelectProductSlug}
           />

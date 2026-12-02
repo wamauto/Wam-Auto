@@ -2,6 +2,56 @@ import { ToolProduct } from '../types';
 
 export const PDF_NOEL_PACKS: ToolProduct[] = [
   {
+    id: 'pack-night-garage-wam',
+    sku: 'Pack Réf. 72520 + 82300 + 82257 + 02310',
+    name: 'Pack Night Garage',
+    brand: 'Sélection WAM Auto',
+    productType: 'Pack / Lot atelier',
+    domain: 'Rangement & servantes',
+    price: 569,
+    originalPrice: 577.7,
+    inStock: true,
+    stockLabel: 'En stock · GTA 6 offert',
+    image: '/assets/aistudio/S01572520_MAJSODISE_5b66a6db.jpg',
+    images: [
+      '/assets/aistudio/S01572520_MAJSODISE_5b66a6db.jpg',
+      '/assets/aistudio/OIP-1257381958_c10ce79d.jpg',
+      '/assets/aistudio/Screenshot_20261201_203412_com_android_chrome_ChromeTabbedActivity_edit_303854928449956_a8a59adb.jpg',
+      '/assets/aistudio/Screenshot_20261201_203427_com_android_chrome_ChromeTabbedActivity_edit_303873935611804_e04291aa.jpg',
+    ],
+    imageFit: 'contain',
+    svgIconKey: 'wrench',
+    shortDesc:
+      'La servante 7 tiroirs + 3 éclairages LED pour bosser tard au garage. Et en cadeau : GTA 6 offert (PS5 ou Xbox, valeur 79,99 €).',
+    specs: [
+      "Servante d'atelier 7 tiroirs (réf. 72520) — 459,00 €",
+      'Baladeuse LED 1 000 lumens repliable (réf. 82300) — 52,90 €',
+      'Lampe frontale LED 700 + 350 lumens (réf. 82257) — 32,90 €',
+      'Torche stylo rechargeable 120 lumens (réf. 02310) — 32,90 €',
+      'Cadeau : GTA 6 offert (PS5 ou Xbox Series, valeur 79,99 €)',
+      'Économie : 569,00 € au lieu de 577,70 € + le jeu offert',
+    ],
+    documents: [
+      {
+        label: 'Fiche produit Baladeuse 82300 (PDF)',
+        url: '/assets/aistudio/82300_-_Fiche_produit_d479b383.pdf',
+      },
+      {
+        label: 'Notice d’utilisation Baladeuse 82300 (PDF)',
+        url: '/assets/aistudio/82300_-_Notice_d_utilisation_f1ec7957.pdf',
+      },
+      {
+        label: 'Déclaration de conformité CE 82300 (PDF)',
+        url: '/assets/aistudio/82300_-_D_claration_de_conformit__b4d01c9c.pdf',
+      },
+    ],
+    weightKg: 40.3,
+    weightNote: 'Poids cumulé estimé',
+    shippingNote: 'Transporteur sur palette avec hayon, sur devis selon la ville · Gratuit Métropole Lilloise',
+    featured: true,
+    isPack: true,
+  },
+  {
     id: 'pack-demarrage-hiver-wam',
     sku: 'Pack Réf. 54056 + 04137 + 54097',
     name: 'Pack Démarrage hiver',

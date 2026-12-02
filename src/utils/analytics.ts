@@ -15,7 +15,8 @@ export type AnalyticsEventName =
   | 'tool_added_to_cart'
   | 'tool_order_submitted'
   | 'sav_warranty_submitted'
-  | 'specific_tool_request_submitted';
+  | 'specific_tool_request_submitted'
+  | 'gta_promo_cta_click';
 
 const CONSENT_KEY = 'wam_auto_cookie_consent_v1';
 

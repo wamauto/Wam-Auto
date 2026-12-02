@@ -15,6 +15,7 @@ import {
 import { FestiveCornerOrnament, FestiveGarlandBar } from '../FestiveDecor';
 import { PackVisual } from './PackVisual';
 import { pageToPath } from '../../utils/seoManager';
+import { GTA_PROMO_PACK_ID, GTA_PROMO_THRESHOLD_EUR } from '../../data/gtaPromo';
 
 interface ToolPacksSectionProps {
   packs: ToolProduct[];
@@ -91,26 +92,49 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                 ? [pack.image]
                 : [];
           const showImage = pack.image && !failedImages[pack.id];
+          const isNightGaragePack = pack.id === GTA_PROMO_PACK_ID;
+          const qualifiesGta6 = isNightGaragePack || pack.price >= GTA_PROMO_THRESHOLD_EUR;
 
           return (
-            <article
+            <div
               key={pack.id}
-              className="rounded-3xl bg-neutral-900/80 border border-amber-400/35 hover:border-amber-400/60 overflow-hidden transition-colors grid grid-cols-1 lg:grid-cols-12 items-stretch"
+              className={
+                isNightGaragePack
+                  ? 'rounded-3xl p-[2px] bg-gradient-to-br from-[#ff2fb3] via-purple-600 to-[#22e4ff] shadow-[0_0_34px_rgba(255,47,179,0.28)] flex'
+                  : 'flex'
+              }
             >
-              {/* Left Gallery Showcase */}
-              <div
-                onClick={() => onViewProduct(pack, 0)}
-                className={`lg:col-span-5 cursor-pointer flex flex-col justify-between p-4 sm:p-5 ${
-                  pack.isPack || (showImage && pack.imageFit === 'contain')
-                    ? 'bg-white'
-                    : 'bg-[#121318]'
+              <article
+                className={`w-full rounded-[22px] bg-neutral-900/90 overflow-hidden transition-colors grid grid-cols-1 lg:grid-cols-12 items-stretch ${
+                  isNightGaragePack
+                    ? 'border border-transparent'
+                    : 'rounded-3xl border border-amber-400/35 hover:border-amber-400/60'
                 }`}
               >
-                <div className="flex-1 flex items-center justify-center min-h-[220px] sm:min-h-[260px]">
-                  {pack.isPack ? (
-                    <div className="w-full max-w-[320px] sm:max-w-[340px] mx-auto">
-                      <PackVisual pack={pack} />
-                    </div>
+                {/* Left Gallery Showcase */}
+                <div
+                  onClick={() => onViewProduct(pack, 0)}
+                  className={`lg:col-span-5 cursor-pointer flex flex-col justify-between p-4 sm:p-5 relative ${
+                    pack.isPack || (showImage && pack.imageFit === 'contain')
+                      ? 'bg-white'
+                      : 'bg-[#121318]'
+                  }`}
+                >
+                  {isNightGaragePack ? (
+                    <span className="absolute top-3 left-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#ff2fb3] to-[#2d0b55] border border-[#22e4ff]/70 text-white font-extrabold text-[11px] tracking-wide shadow-[0_0_16px_rgba(255,47,179,0.55)]">
+                      🎮 GTA 6 OFFERT
+                    </span>
+                  ) : qualifiesGta6 ? (
+                    <span className="absolute top-3 left-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1a0633]/95 border border-[#ff2fb3]/70 text-[#ff9ce0] font-bold text-[10px] tracking-wide shadow-[0_0_12px_rgba(255,47,179,0.35)]">
+                      🎮 GTA 6 offert avec ce produit
+                    </span>
+                  ) : null}
+
+                  <div className="flex-1 flex items-center justify-center min-h-[220px] sm:min-h-[260px]">
+                    {pack.isPack ? (
+                      <div className="w-full max-w-[320px] sm:max-w-[340px] mx-auto">
+                        <PackVisual pack={pack} />
+                      </div>
                   ) : showImage ? (
                     <img
                       src={pack.image}
@@ -199,13 +223,18 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
 
                   {/* Pack Composition Checklist */}
                   <ul className="space-y-1.5 text-xs text-neutral-300 pt-1">
-                    {pack.specs.slice(0, 4).map((spec, idx) => (
+                    {pack.specs.slice(0, isNightGaragePack ? 5 : 4).map((spec, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
                         <span>{spec}</span>
                       </li>
                     ))}
                   </ul>
+                  {qualifiesGta6 && !isNightGaragePack && (
+                    <p className="text-[11px] font-bold text-[#ff9ce0] bg-[#1a0633]/80 border border-[#ff2fb3]/45 rounded-lg px-2.5 py-1.5 inline-flex items-center gap-1.5">
+                      <span>🎮 GTA 6 offert avec ce produit (PS5 ou Xbox Series au choix)</span>
+                    </p>
+                  )}
                 </div>
 
                 {/* Pricing, Shipping & CTAs */}
@@ -332,6 +361,7 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                 </div>
               </div>
             </article>
+            </div>
           );
         })}
       </div>
