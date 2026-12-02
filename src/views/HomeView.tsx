@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { PageView, ServiceTierId } from '../types';
 import { QuickSelector } from '../components/QuickSelector';
 import { SocialLinks } from '../components/SocialLinks';
-import { SERVICES_LIST, ADVANTAGES, COVERAGE_ZONES, TESTIMONIALS, FAQ_ITEMS, COMPANY_INFO } from '../data/servicesData';
+import { SERVICES_LIST, ADVANTAGES, COVERAGE_ZONES, FAQ_ITEMS, COMPANY_INFO } from '../data/servicesData';
 import { TOOLS_CATALOG } from '../data/toolsData';
 import { PDF_NOEL_PACKS } from '../data/pdfPacksData';
 import { 
@@ -14,7 +14,6 @@ import {
   ArrowRight, 
   ChevronDown, 
   CalendarCheck,
-  Star,
   Clock,
   Sparkles,
   Search,
@@ -175,7 +174,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <div className="pt-2 flex flex-wrap items-center gap-y-2 gap-x-4 text-xs text-neutral-400">
                   <div className="flex items-center gap-1.5 text-neutral-300">
                     <ShieldCheck className="w-4 h-4 text-amber-400" />
-                    <span className="font-semibold text-white">Garantie Satisfait ou Remboursé</span>
+                    <span className="font-semibold text-white">Pas de connexion = pas facturé</span>
                   </div>
                   <span aria-hidden="true" className="text-neutral-700">·</span>
                   <div className="flex items-center gap-1.5 text-neutral-300">
@@ -214,7 +213,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 Notre différence face aux garages traditionnels
               </h2>
               <p className="text-neutral-400 text-sm sm:text-base leading-relaxed">
-                Les concessions et garages généralistes imposent souvent des délais de plusieurs semaines, des devis opaques et négligent les spécificités des véhicules électriques. WAM Auto réinvente le diagnostic automobile par la proximité, l’indépendance et la technologie.
+                WAM Auto vient à vous, avec des tarifs fixes annoncés à l'avance et un équipement adapté aux motorisations thermiques, hybrides et électriques.
               </p>
             </div>
 
@@ -394,7 +393,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="font-display font-extrabold text-sm sm:text-base text-white">
-                  Garantie Satisfait ou Remboursé
+                  Pas de connexion = pas facturé
                 </h4>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   Engagement Total
@@ -866,49 +865,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </section>
 
       {/* ========================================================= */}
-      {/* 6. VERIFIED TESTIMONIALS (Social Proof)                   */}
+      {/* 6. GOOGLE REVIEWS INVITATION (Sober Block)                */}
       {/* ========================================================= */}
-      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        <div className="text-center max-w-xl mx-auto space-y-3 mb-12">
-          <span className="text-xs uppercase font-bold tracking-widest text-amber-400 block">
-            Témoignages Réels
-          </span>
-          <h2 className="font-display font-extrabold text-3xl text-white tracking-tight">
-            La satisfaction de nos clients dans le Nord
-          </h2>
-          <p className="text-xs sm:text-sm text-neutral-400">
-            Retours d'expérience de conducteurs et acheteurs ayant fait appel à WAM Auto à domicile.
-          </p>
-        </div>
+      <section className="px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
+        <div className="p-6 sm:p-8 rounded-3xl bg-neutral-900/60 border border-neutral-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <span className="text-xs uppercase font-bold tracking-widest text-amber-400 block">
+              Avis clients
+            </span>
+            <h2 className="font-display font-bold text-xl sm:text-2xl text-white tracking-tight">
+              Vous avez fait appel à WAM Auto ?
+            </h2>
+            <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed">
+              Laissez-nous votre avis sur Google
+            </p>
+          </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {TESTIMONIALS.map((t, idx) => (
-            <div
-              key={idx}
-              className="p-6 rounded-3xl bg-neutral-900/60 border border-neutral-800 flex flex-col justify-between space-y-4"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center gap-1 text-amber-400">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                  ))}
-                </div>
-                <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed italic">
-                  "{t.comment}"
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-neutral-800 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-white">{t.author}</span>
-                  <span className="text-neutral-500 font-mono text-[11px]">{t.city}</span>
-                </div>
-                <div className="text-[11px] text-amber-400 mt-0.5">
-                  {t.vehicle} · {t.service}
-                </div>
-              </div>
-            </div>
-          ))}
+          <a
+            href=""
+            onClick={(e) => {
+              /* Lien Google Avis à compléter ultérieurement */
+              e.preventDefault();
+            }}
+            className="shrink-0 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-colors shadow-lg shadow-amber-500/15 cursor-pointer whitespace-nowrap"
+          >
+            <span>Laisser un avis sur Google</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </a>
         </div>
       </section>
 

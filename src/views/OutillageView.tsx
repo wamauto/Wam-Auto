@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { PageView, ToolProduct, ToolCartItem, ToolDeliveryMode } from '../types';
 import { TOOLS_CATALOG, TOOL_DOMAINS } from '../data/toolsData';
+import { PDF_NOEL_PACKS } from '../data/pdfPacksData';
 import { COMPANY_INFO } from '../data/servicesData';
 import { trackEvent } from '../utils/analytics';
 import { checkMelLocation } from '../utils/melValidation';
@@ -950,14 +951,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 <Gift className="w-3.5 h-3.5" />
                 <span>Offres de Noël (-5 % &amp; Relais 0 €)</span>
               </button>
-              {packProducts.length > 0 && (
+              {PDF_NOEL_PACKS.length > 0 && (
                 <button
                   type="button"
                   onClick={() => scrollToSection('packs-lots')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-amber-400/40 text-xs font-semibold text-amber-300 cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <Package className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Packs de Noël ({packProducts.length})</span>
+                  <span>Packs de Noël ({PDF_NOEL_PACKS.length})</span>
                 </button>
               )}
               <button
@@ -1050,7 +1051,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 Jusqu’à -69 €
               </span>
               <h3 className="font-display font-bold text-sm text-white">
-                {packProducts.length} Packs de Noël
+                {PDF_NOEL_PACKS.length} Packs de Noël
               </h3>
               <p className="text-xs text-neutral-400 leading-relaxed">
                 Lots prêts à offrir : démarrage hiver, EPI, signalisation, déneigement, soudure, vidange...
@@ -1195,7 +1196,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
           >
             <Gift className="w-3.5 h-3.5" />
-            <span>Explorer les {packProducts.length} Packs de Noël</span>
+            <span>Explorer les {PDF_NOEL_PACKS.length} Packs de Noël</span>
           </button>
         </div>
 
@@ -1206,7 +1207,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
       {/* 1B. Featured Packs & Lots Spotlight */}
       <ToolPacksSection
-        packs={packProducts}
+        packs={PDF_NOEL_PACKS}
         justAddedId={justAddedId}
         failedImages={failedImages}
         onImageError={(id) => setFailedImages((prev) => ({ ...prev, [id]: true }))}
@@ -2665,6 +2666,22 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             : 'Envoyer ma commande'}
                       </span>
                     </button>
+
+                    <p className="text-[11px] text-neutral-400 text-center leading-relaxed pt-1">
+                      En envoyant votre commande, vous acceptez nos{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCartOpen(false);
+                          onNavigate('cgv');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="text-amber-400 hover:text-amber-300 underline font-semibold cursor-pointer"
+                      >
+                        Conditions Générales de Vente (CGV)
+                      </button>
+                      .
+                    </p>
                   </form>
                 </>
               )}

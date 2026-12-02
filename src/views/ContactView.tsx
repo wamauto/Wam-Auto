@@ -827,7 +827,7 @@ export const ContactView: React.FC<ContactViewProps> = ({
                     <ShieldCheck className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="font-bold text-white block">Garantie Satisfait ou Remboursé</span>
+                    <span className="font-bold text-white block">Pas de connexion = pas facturé</span>
                     <span className="text-[11px] text-neutral-400">Si notre valise professionnelle ne parvient pas à communiquer avec vos calculateurs, vous ne payez rien.</span>
                   </div>
                 </div>

@@ -39,16 +39,37 @@ const FEATURED_CURATED_TOOLS: ToolProduct[] = [
     inStock: true,
     stockLabel: 'En stock · Disponible',
     image: '/assets/aistudio/38985_1__184e9387.jpg',
+    images: [
+      '/assets/aistudio/38985_1__184e9387.jpg',
+      '/assets/aistudio/Screenshot_20261201_191412_com_android_chrome_ChromeTabbedActivity_edit_300032739211267_f639d600.jpg',
+    ],
     imageFit: 'contain',
     shortDesc:
-      'Kit de caméra de recul spécial bus, camions et véhicules 12/24 V : accessoire indispensable pour manœuvrer plus facilement avec une visibilité parfaite !',
+      'Kit de caméra de recul filaire spécial bus, camions et véhicules 12/24 V (DC 12V–32V) : écran couleur HD 7", caméra IP69K grand angle 120° vision nocturne, câble 15 m et télécommande.',
+    longDesc:
+      'Spécialement conçu pour les bus, camions, utilitaires et véhicules 12/24V (tension acceptée DC 12V à 32V avec protection contre l’inversion de polarité), le kit Sodiflash Réf. 16465 associe un moniteur couleur digital HD 7" haute luminosité (450 cd/m², contraste 450:1, format PAL/NTSC/AUTO) et une caméra étanche IP69K jour/nuit à grand angle de 120° avec pare-soleil. Il dispose de 3 entrées vidéo (Cam1, Cam2, Cam3) dont 2 avec câble déclencheur automatique (marche arrière) et support en U orientable à ±30°.',
     specs: [
-      'Composition du kit : 1 écran couleur HD 7" (17,8 cm), 1 caméra 120°, 1 câble connexion rapide 15 m (4 broches), 1 faisceau d’alimentation, 1 télécommande',
-      'Écran couleur HD 7" (17,8 cm) haute résolution 800×RGB×480, support orientable, 3 entrées vidéo (caméra), contrôle OSD à l’écran, dim. 176 × 123 × 27 mm',
-      'Caméra grand angle 120°, vision nocturne, pare-soleil intégré',
-      'Modèle : Écran couleur 7" HD · Alimentation 12 / 24 V · Poids : 1,79 kg',
+      'Composition du kit : 1 écran couleur HD 7" (17,8 cm), 1 caméra IP69K 120°, 1 câble de connexion rapide 15 m (4 broches), 1 faisceau d’alimentation, 1 télécommande',
+      'Écran digital 7" HD (17,8 cm) · Résolution 800×RGB×480 · Luminosité 450 cd/m² · Contraste 450:1 · Menu multi-langage (français inclus)',
+      '3 entrées vidéo (CAM1/CAM2/CAM3) avec 2 câbles « déclencheur » (AV2/AV3) pour activation automatique en marche arrière · Protection inversion de polarité',
+      'Caméra filaire grand angle 120° · Vision nocturne · Pare-soleil intégré · Étanchéité IP69K',
+      'Support en U orientable ±30° · Alimentation DC 12–32 V (12/24 V) · Dim. écran : 176 × 123 × 27 mm · Poids : 1,79 kg',
     ],
-    compatibility: 'Spécial bus, camions, utilitaires et véhicules 12V / 24V',
+    documents: [
+      {
+        label: 'Fiche produit 16465 (PDF)',
+        url: '/assets/aistudio/16465_-_Fiche_produit_09a2dd5f.pdf',
+      },
+      {
+        label: 'Notice d’utilisation 16465 (PDF)',
+        url: '/assets/aistudio/16465_-_Notice_d_utilisation_0993736c.pdf',
+      },
+      {
+        label: 'Déclaration de conformité CE 16465 (PDF)',
+        url: '/assets/aistudio/16465_-_D_claration_de_conformit__e772ca1d.pdf',
+      },
+    ],
+    compatibility: 'Spécial bus, camions, utilitaires et véhicules 12V / 24V (DC 12–32V)',
     warranty: '2 ans fabricant',
     weightKg: 1.79,
     weightNote: 'Poids fiche',
@@ -67,19 +88,36 @@ const FEATURED_CURATED_TOOLS: ToolProduct[] = [
     inStock: true,
     stockLabel: 'En stock · Disponible',
     image: '/assets/aistudio/EME_112581__65b69b86.jpg',
+    images: [
+      '/assets/aistudio/EME_112581__65b69b86.jpg',
+      '/assets/aistudio/Screenshot_20261201_192050_com_android_chrome_ChromeTabbedActivity_edit_302020307634693_debb86cb.jpg',
+      '/assets/aistudio/Screenshot_20261201_192035_com_android_chrome_ChromeTabbedActivity_edit_301997208961769_8a7dd67b.jpg',
+    ],
     imageFit: 'contain',
     shortDesc:
-      'Gyrophare LED double flash bitension 12/24V haute puissance (45 LED · 4 950 lumens) sur tige flexible anti-choc. Homologué ECE R65-R10, déparasité et étanche IP66. Compatible John Deere.',
+      'Gyrophare LED double flash bitension 12/24V haute puissance (45 LED · 4 950 lm max · 250 flashs/min) sur tige flexible anti-choc avec cabochon orange incassable en polycarbonate. Homologué ECE R65-R10, déparasité et IP66.',
+    longDesc:
+      'Modèle universel compatible John Deere, engins agricoles et véhicules industriels 12/24V DC (courant max 1,66A en 12V / 0,83A en 24V). Équipé de 45 LED SMD haute intensité sur dissipateur thermique aluminium (45W, jusqu’à 4 950 lumens, 250 flashs par minute) sous un cabochon orange incassable en polycarbonate. Conçu pour fonctionner de -30 °C à +50 °C avec montage sur tige flexible anti-choc.',
     specs: [
-      'Technologie : 45 LED haute intensité · Mode double flash · 4 950 lumens',
-      'Alimentation : Bitension 12 / 24 V',
-      'Homologation & protection : Homologué R65-R10 · Déparasité · Étanchéité IP66',
-      'Montage : Tige flexible · Diamètre : Ø 129 mm · Longueur : 211 mm',
+      'Technologie : 45 LED haute intensité (45W) · Mode double flash (250 flashs/min) · 4 950 lumens max',
+      'Alimentation : Bitension 12 / 24 V DC (1,66A en 12V · 0,83A en 24V) · Température : -30 °C à +50 °C',
+      'Homologation & protection : Homologué R65-R10 · Déparasité · Étanchéité IP66 · Cabochon orange polycarbonate incassable',
+      'Montage & cotes : Sur tige flexible · Diamètre : Ø 129 mm · Hauteur : 211 mm · Poids : 0,700 kg',
+    ],
+    documents: [
+      {
+        label: 'Fiche produit 16301 (PDF)',
+        url: '/assets/aistudio/16301_-_Fiche_produit_9d646cca.pdf',
+      },
+      {
+        label: 'Notice d’utilisation 16301 (PDF)',
+        url: '/assets/aistudio/16301_-_Notice_d_utilisation_6242feee.pdf',
+      },
     ],
     compatibility: 'Compatible John Deere, tracteurs agricoles, engins et véhicules 12V / 24V',
     warranty: '3 ans',
-    weightKg: 0.6,
-    weightNote: 'Poids estimé',
+    weightKg: 0.7,
+    weightNote: 'Poids fiche',
     shippingRelayPrice: 4.51,
     shippingHomePrice: 9.48,
     featured: true,

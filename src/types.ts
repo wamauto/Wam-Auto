@@ -1,4 +1,4 @@
-export type PageView = 'home' | 'about' | 'services' | 'entretien' | 'outillage' | 'contact' | 'cgu' | 'rgpd' | '404';
+export type PageView = 'home' | 'about' | 'services' | 'entretien' | 'outillage' | 'contact' | 'cgu' | 'cgv' | 'rgpd' | '404';
 
 export type ServiceTierId = 'express' | 'complet' | 'premium' | 'entretien-complet' | 'autre';
 

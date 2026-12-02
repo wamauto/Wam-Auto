@@ -3,6 +3,7 @@ import { ServiceTier } from '../types';
 export const COMPANY_INFO = {
   name: 'WAM Auto',
   subtitle: 'Toute Mécanique, Entretien & Diagnostic Automobile à Domicile',
+  address: '10 rue Blanche, 59170 Croix',
   phone: '+33 7 82 99 35 91',
   phoneFormatted: '07 82 99 35 91',
   email: 'wamauto59@gmail.com',
@@ -177,7 +178,7 @@ export const ADVANTAGES = [
   },
   {
     title: 'Tarifs Fixes & Transparents',
-    desc: 'Pas de surprise : 35€, 50€ ou 80€. En tant que spécialiste indépendant, aucun intérêt à inventer des pièces imaginaires à changer.',
+    desc: 'Pas de surprise : 35€, 50€ ou 80€. En tant que spécialiste indépendant, nous vous proposons un diagnostic clair et expliqué.',
     highlight: 'Impartialité totale'
   }
 ];
@@ -203,33 +204,6 @@ export const COVERAGE_ZONES = [
     rate: '0,70 € par kilomètre (au-delà de la MEL)',
     cities: 'Valenciennes, Cambrai, Arras, Dunkerque, Saint-Omer, Maubeuge et communes environnantes.',
     isFree: false
-  }
-];
-
-export const TESTIMONIALS = [
-  {
-    author: 'Julien M.',
-    city: 'Lille (59000)',
-    vehicle: 'Peugeot 3008 BlueHDi',
-    service: 'Diagnostic Complet (50€)',
-    date: 'Septembre 2026',
-    comment: 'Voyant moteur allumé avec mode dégradé. Le concessionnaire m’annonçait 120€ rien que pour poser la valise dans 2 semaines ! WAM Auto est venu le lendemain matin chez moi : injecteur n°3 encrassé et capteur de pression en cause. Explications claires et honnêtes. Je recommande les yeux fermés.'
-  },
-  {
-    author: 'Karim B.',
-    city: 'Roubaix (59100)',
-    vehicle: 'Toyota Yaris Hybride',
-    service: 'Diagnostic Premium / Pré-achat (80€)',
-    date: 'Août 2026',
-    comment: 'J’achetais une Yaris hybride d’occasion à un particulier. WAM Auto a inspecté la voiture de fond en comble et a détecté un code défaut de batterie hybride récemment effacé ainsi que des plaquettes hors d’usage. Ça m’a évité un gouffre financier de 2000€. Les 80€ les mieux rentabilisés de ma vie !'
-  },
-  {
-    author: 'Sophie D.',
-    city: 'Villeneuve d’Ascq (59650)',
-    vehicle: 'Renault Zoé Électrique',
-    service: 'Diagnostic Express (35€)',
-    date: 'Septembre 2026',
-    comment: 'Message "Panne système électrique" inquiétant sur ma Zoé. Intervention rapide sur mon lieu de travail entre midi et deux. C’était juste un contacteur d’ouverture de trappe de recharge défaillant. Rassurant, professionnel et très sympathique.'
   }
 ];
 

@@ -3164,17 +3164,32 @@ export const PDF_EXTRA_CATALOG: ToolProduct[] = [
     "price": 80.9,
     "inStock": true,
     "stockLabel": "En stock · Offre spéciale",
-    "svgIconKey": "battery",
-    "shortDesc": "Des câbles de démarrage pour démarrer un véhicule à partir d'une autre batterie.",
+    "image": "/assets/aistudio/Screenshot_20261201_190957_com_android_chrome_ChromeTabbedActivity_edit_302644887495423_a9fe3d44.jpg",
+    "images": [
+      "/assets/aistudio/Screenshot_20261201_190957_com_android_chrome_ChromeTabbedActivity_edit_302644887495423_a9fe3d44.jpg",
+      "/assets/aistudio/Screenshot_20261201_191003_com_android_chrome_ChromeTabbedActivity_edit_302661823069270_c7610f48.jpg"
+    ],
+    "imageFit": "contain",
+    "shortDesc": "Jeu de câbles de démarrage souples CCA (2 × 3 m, Ø 25 mm²) équipés de pinces laiton 520 A. Fourni avec sa housse de transport DRAKKAR ÉQUIPEMENT.",
+    "longDesc": "Jeu de câbles de démarrage DRAKKAR ÉQUIPEMENT (réf. 04137) conçu pour démarrer un véhicule en toute sécurité à partir d’une autre batterie. Câble souple CCA (section 25 mm², longueur 2 × 3 m) équipé de pinces en laiton isolées d’une capacité de 520 A, livré dans sa housse de transport zippée.",
     "specs": [
-      "Pinces laiton",
-      "520 A"
+      "Utilisation : démarrage · Capacité : 520 A · Pinces laiton isolées",
+      "Matière : câble souple CCA · Section : 25 mm² · Longueur : 2 × 3 m",
+      "Fourni avec housse de transport DRAKKAR ÉQUIPEMENT",
+      "Code EAN : 3438050041372 · Garantie : 3 ans"
+    ],
+    "documents": [
+      {
+        "label": "Fiche produit 04137 (PDF)",
+        "url": "/assets/aistudio/04137_-_Fiche_produit_02887186.pdf"
+      }
     ],
     "warranty": "3 ans",
     "weightKg": 2.2,
     "weightNote": "Poids estimé",
     "shippingRelayPrice": 6.71,
-    "shippingHomePrice": 16.34
+    "shippingHomePrice": 16.34,
+    "featured": true
   },
   {
     "id": "drakkar-cables-de-demarrage-2x4-m-25-mm-04150",
@@ -3253,17 +3268,34 @@ export const PDF_EXTRA_CATALOG: ToolProduct[] = [
     "price": 129.0,
     "inStock": true,
     "stockLabel": "En stock · Disponible",
-    "svgIconKey": "battery",
-    "shortDesc": "Un testeur pour contrôler en quelques secondes l'état de la batterie, du démarrage et de la charge.",
-    "specs": [
-      "Batterie",
-      "Démarrage et charge"
+    "image": "/assets/aistudio/Screenshot_20261201_201924_com_android_chrome_ChromeTabbedActivity_edit_302987800560366_b08306ac.jpg",
+    "images": [
+      "/assets/aistudio/Screenshot_20261201_201924_com_android_chrome_ChromeTabbedActivity_edit_302987800560366_b08306ac.jpg",
+      "/assets/aistudio/Screenshot_20261201_201933_com_android_chrome_ChromeTabbedActivity_edit_302955478522826_0838331c.jpg"
     ],
+    "imageFit": "contain",
+    "shortDesc": "Testeur de batterie numérique 12V BT 175 (15 à 165 Ah) pour vérifier en quelques secondes la tension, l’état de la batterie, le système de démarrage et le circuit de charge. Compatible SLI, VRLA, AGM et Gel.",
+    "longDesc": "Le testeur de batterie digital Schumacher BT 175 (réf. 54097) vérifie la tension de la batterie connectée, détermine si elle est bonne ou doit être remplacée, diagnostique les pannes du système de démarrage et évalue le fonctionnement du circuit de charge du véhicule. Doté d’un affichage numérique lisible et compatible avec les normes SAE, DIN, EN, IEC et CA, il s’utilise sur moto, voiture, SUV, camion et camping-car (batteries 12V de 15 à 165 Ah).",
+    "specs": [
+      "Fonctions : test tension batterie, état batterie (OK / faible / à remplacer), diagnostic démarrage et circuit de charge",
+      "Batteries compatibles : 12 V SLI et VRLA / AGM / Gel · Capacité : 15 à 165 Ah (normes SAE, DIN, EN, IEC, CA)",
+      "Affichage numérique LED haute lisibilité · Pinces isolées",
+      "Dimensions : 70 × 120 × 15 mm · Poids : 0,25 kg",
+      "Éco-contribution : 0,0300 € · Code EAN : 0026666811286 · Garantie : 3 ans"
+    ],
+    "documents": [
+      {
+        "label": "Fiche produit 54097 (PDF)",
+        "url": "/assets/aistudio/54097_-_Fiche_produit_ace96e53.pdf"
+      }
+    ],
+    "compatibility": "Moto, voiture, SUV, camion, camping-car · Batteries 12V SLI et VRLA / AGM / Gel (15 à 165 Ah)",
     "warranty": "3 ans",
-    "weightKg": 0.4,
-    "weightNote": "Poids estimé",
+    "weightKg": 0.25,
+    "weightNote": "Poids fiche",
     "shippingRelayPrice": 4.51,
-    "shippingHomePrice": 9.48
+    "shippingHomePrice": 9.48,
+    "featured": true
   },
   {
     "id": "schumacher-booster-lithium-12v-600-a-avec-power-bank-54083",
@@ -3333,23 +3365,45 @@ export const PDF_EXTRA_CATALOG: ToolProduct[] = [
   {
     "id": "schumacher-chargeur-automatique-12v-6a-spi-6-54056",
     "sku": "Réf. 54056",
-    "name": "Chargeur automatique 12V 6A SPI 6",
+    "name": "Chargeur de batterie automatique 12V 6A SPI 6",
     "brand": "SCHUMACHER",
     "productType": "Chargeur de batterie",
     "domain": "Batterie : chargeurs & boosters",
     "price": 159.0,
     "inStock": true,
     "stockLabel": "En stock · Disponible",
-    "svgIconKey": "battery",
-    "shortDesc": "Un chargeur de batterie automatique : il analyse la batterie, la recharge et la maintient en charge sans risque de surcharge.",
-    "specs": [
-      "Batteries jusqu'à 130 Ah"
+    "image": "/assets/aistudio/Screenshot_20261201_190733_com_android_chrome_ChromeTabbedActivity_edit_302392140077254_1a3beaa8.jpg",
+    "images": [
+      "/assets/aistudio/Screenshot_20261201_190733_com_android_chrome_ChromeTabbedActivity_edit_302392140077254_1a3beaa8.jpg",
+      "/assets/aistudio/Screenshot_20261201_190743_com_android_chrome_ChromeTabbedActivity_edit_302423443044025_d0d99033.jpg",
+      "/assets/aistudio/Screenshot_20261201_190739_com_android_chrome_ChromeTabbedActivity_edit_302408221204332_47719fdb.jpg",
+      "/assets/aistudio/Screenshot_20261201_190749_com_android_chrome_ChromeTabbedActivity_edit_302435357847333_ecfc40a4.jpg"
     ],
+    "imageFit": "contain",
+    "shortDesc": "Chargeur de batterie et maintien de charge automatique 12V 6A (SPI 6) pour batteries AGM, Gel, Calcium/Wet et Start & Stop jusqu’à 130 Ah. Écran digital multilingue, câbles à pinces, œillets et crochet de suspension.",
+    "longDesc": "Le chargeur automatique Schumacher SPI 6 (réf. 54056) analyse la batterie, la recharge en 8 étapes par microprocesseur et assure le maintien de charge sans risque de surcharge. Compatible avec la plupart des batteries 12V (AGM, Gel, Calcium/Wet, Start & Stop) jusqu’à 130 Ah, il dispose d’un écran digital multilingue, d’une protection contre l’inversion de polarité et d’un crochet de suspension intégré. Idéal pour voiture, camionnette, camping-car, bateau et petit tracteur. Livré avec câbles de connexion à pinces et à œillets.",
+    "specs": [
+      "Alimentation : 230 V · Fréquence : 50 Hz · Tension de charge : 12 V",
+      "Courant de charge efficace / Ampérage : 6 A (courant conventionnel de réf. norme EN 60335-2-29 : 6 A)",
+      "Batteries compatibles : AGM, Gel, Calcium/Wet, Start & Stop · Capacité nominale : jusqu’à 130 Ah (réf. AH 15H min max)",
+      "Écran digital multilingue · Charge & maintien de charge automatiques · Protection inversion de polarité",
+      "Indice de protection : IP20 · Dimensions : 183 × 140 × 60 mm · Poids : 1,2 kg",
+      "Accessoires inclus : câbles de connexion à pinces, à œillets et crochet de suspension",
+      "Éco-contribution : 0,1800 € · Code EAN : 0026666652629 · Garantie : 3 ans"
+    ],
+    "documents": [
+      {
+        "label": "Fiche produit 54056 (PDF)",
+        "url": "/assets/aistudio/54056_-_Fiche_produit_bc7876f6.pdf"
+      }
+    ],
+    "compatibility": "Voiture, camionnette, camping-car, bateau, petit tracteur · Batteries 12V (AGM, Gel, Calcium/Wet, Start & Stop) jusqu’à 130 Ah",
     "warranty": "3 ans",
-    "weightKg": 1.5,
-    "weightNote": "Poids estimé",
+    "weightKg": 1.2,
+    "weightNote": "Poids fiche",
     "shippingRelayPrice": 6.32,
-    "shippingHomePrice": 10.96
+    "shippingHomePrice": 10.96,
+    "featured": true
   },
   {
     "id": "schumacher-chargeur-automatique-12v-10a-spi-10-54058",
@@ -3425,17 +3479,39 @@ export const PDF_EXTRA_CATALOG: ToolProduct[] = [
     "price": 239.0,
     "inStock": true,
     "stockLabel": "En stock · Disponible",
-    "svgIconKey": "battery",
-    "shortDesc": "Un booster de démarrage pour démarrer un véhicule à batterie déchargée, sans autre véhicule.",
-    "specs": [
-      "Mode Override",
-      "SBX 461"
+    "image": "/assets/aistudio/Screenshot_20261201_202702_com_android_chrome_ChromeTabbedActivity_edit_303398721894775_1db9b1dd.jpg",
+    "images": [
+      "/assets/aistudio/Screenshot_20261201_202702_com_android_chrome_ChromeTabbedActivity_edit_303398721894775_1db9b1dd.jpg",
+      "/assets/aistudio/Screenshot_20261201_202708_com_android_chrome_ChromeTabbedActivity_edit_303413736071776_f5b6e256.jpg",
+      "/assets/aistudio/Screenshot_20261201_202726_com_android_chrome_ChromeTabbedActivity_edit_303486099867396_cc94eab5.jpg",
+      "/assets/aistudio/Screenshot_20261201_202715_com_android_chrome_ChromeTabbedActivity_edit_303434543848623_af18b5a6.jpg",
+      "/assets/aistudio/Screenshot_20261201_202720_com_android_chrome_ChromeTabbedActivity_edit_303459081894779_b58a89da.jpg"
     ],
+    "imageFit": "contain",
+    "shortDesc": "Booster lithium 4 cellules 12V 1 000 A en crête (modèle SBX 461, IP64) avec power bank 9 800 mAh, modes Override, Pre-Boost et Pre-Heat grand froid, et lampe torche LED 3 modes.",
+    "longDesc": "Le booster lithium Schumacher SBX 461 (réf. 54150) permet de démarrer instantanément moto, quad, voiture et SUV 12V (500 A en démarrage / 1 000 A en crête), même sans batterie ou par froid extrême grâce aux technologies OVERRIDE, PRE-BOOST (batteries profondément déchargées) et PRE-HEAT (préchauffage par grand froid). Étanche IP64, il fait également office de power bank 9 800 mAh avec lampe torche LED 3 modes (continu, flash, SOS) et est livré avec câble USB-C, câble allume-cigare et sac de rangement.",
+    "specs": [
+      "Courant de démarrage : 500 A · Courant en crête : 1 000 A · Tension : 12 V (modèle SBX 461)",
+      "Technologie 4 cellules lithium · Capacité batterie : 9 800 mAh · Fonction Power-Bank",
+      "Modes intelligents : OVERRIDE (démarrage sans batterie), PRE-BOOST (décharge profonde), PRE-HEAT (grand froid)",
+      "Lampe torche LED 3 modes (continu, flash, SOS) · Indice de protection : IP64",
+      "Câbles : section 8GA (3,26 mm), longueur 0,62 m · Dim. : 103 × 215 × 48 mm · Poids : 1,1 kg",
+      "Livré avec : 1 câble charge USB-C (2,4 A out / 2,0 A in), 1 câble charge allume-cigare, 1 sac (boîte couleur)",
+      "Éco-contribution : 0,7800 € · Code EAN : 0026666654616 · Garantie : 3 ans"
+    ],
+    "documents": [
+      {
+        "label": "Fiche produit 54150 (PDF)",
+        "url": "/assets/aistudio/54150_-_Fiche_produit_8451a915.pdf"
+      }
+    ],
+    "compatibility": "Moto, quad, voiture, SUV 12V + recharge smartphones et tablettes USB-C",
     "warranty": "3 ans",
     "weightKg": 1.1,
     "weightNote": "Poids fiche",
     "shippingRelayPrice": 6.32,
-    "shippingHomePrice": 10.96
+    "shippingHomePrice": 10.96,
+    "featured": true
   },
   {
     "id": "schumacher-booster-12v-1-500-a-avec-power-bank-12-300-mah-54152",
@@ -4210,17 +4286,42 @@ export const PDF_EXTRA_CATALOG: ToolProduct[] = [
     "price": 52.9,
     "inStock": true,
     "stockLabel": "En stock · Offre spéciale",
-    "svgIconKey": "battery",
-    "shortDesc": "Une baladeuse LED pour éclairer précisément sous le capot, sous le véhicule ou dans l'habitacle.",
+    "image": "/assets/aistudio/Screenshot_20261201_203412_com_android_chrome_ChromeTabbedActivity_edit_303854928449956_a8a59adb.jpg",
+    "images": [
+      "/assets/aistudio/Screenshot_20261201_203412_com_android_chrome_ChromeTabbedActivity_edit_303854928449956_a8a59adb.jpg",
+      "/assets/aistudio/Screenshot_20261201_203427_com_android_chrome_ChromeTabbedActivity_edit_303873935611804_e04291aa.jpg"
+    ],
+    "imageFit": "contain",
+    "shortDesc": "Baladeuse d’atelier LED 1 000 lumens repliable (7 positions, tête rotative 270°) rechargeable par induction ou câble USB-C inclus. Base aimantée, 4 modes, IP54/IK07, 259 g.",
+    "longDesc": "La baladeuse d’atelier DRAKKAR Réf. 82300 associe une lampe principale 10W (250 / 500 / 1 000 lumens, portée 10 à 40 m) et un spot frontal 3W (170 lm, portée 30 m) à 6 500 K. Pliable sur 7 positions avec tête rotative à 270°, poignée bi-matière nylon ultra résistant + aluminium et base magnétique, elle se recharge par câble USB-C étanche (inclus) ou sur station de charge par induction. Indicateur LED de charge intégré.",
     "specs": [
-      "Rechargeable",
-      "Tête rotative 270°"
+      "Éclairage : 1 SMD LED 10W (250 / 500 / 1 000 lm · autonomie 3 à 12 h · portée 10 à 40 m) + 1 SMD LED spot 3W (170 lm · 8 h · 30 m)",
+      "Température de couleur : 6 500 K · 4 modes (faible, moyen, fort, éclairage en bout)",
+      "Ergonomie : lampe pliable 7 positions, tête rotative à 270°, poignée bi-matière, base aimantée",
+      "Batterie : Li-ion 3,7 V 2 500 mAh (9,25 Wh) · Recharge par induction ou câble USB-C inclus (prise protégée étanche) · Temps de charge : 3–8 h",
+      "Robustesse & cotes : IP54 / IK07 · Corps nylon + aluminium · Dim. : 47 × 57 × 225 mm · Poids : 259 g (0,259 kg)",
+      "Éco-contribution : 0,0700 € · Code EAN : 3438050823008 · Garantie : 3 ans"
+    ],
+    "documents": [
+      {
+        "label": "Fiche produit 82300 (PDF)",
+        "url": "/assets/aistudio/82300_-_Fiche_produit_d479b383.pdf"
+      },
+      {
+        "label": "Notice d’utilisation 82300 (PDF)",
+        "url": "/assets/aistudio/82300_-_Notice_d_utilisation_f1ec7957.pdf"
+      },
+      {
+        "label": "Déclaration de conformité CE 82300 (PDF)",
+        "url": "/assets/aistudio/82300_-_D_claration_de_conformit__b4d01c9c.pdf"
+      }
     ],
     "warranty": "3 ans",
-    "weightKg": 0.3,
-    "weightNote": "Poids estimé",
+    "weightKg": 0.259,
+    "weightNote": "Poids fiche",
     "shippingRelayPrice": 4.51,
-    "shippingHomePrice": 9.48
+    "shippingHomePrice": 9.48,
+    "featured": true
   },
   {
     "id": "stilker-projecteur-led-solaire-500-lumens-85455",

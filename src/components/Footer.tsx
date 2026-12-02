@@ -91,9 +91,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               <li>
                 <button 
                   onClick={() => { onNavigate('cgu'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                  className="hover:text-amber-400 transition-colors text-left text-xs text-neutral-400"
+                  className="hover:text-amber-400 transition-colors text-left text-xs text-neutral-400 cursor-pointer"
                 >
-                  Mentions Légales & CGU
+                  Mentions Légales &amp; CGU
+                </button>
+              </li>
+              <li>
+                <button 
+                  onClick={() => { onNavigate('cgv'); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  className="hover:text-amber-400 transition-colors text-left text-xs text-neutral-400 cursor-pointer"
+                >
+                  Conditions Générales de Vente (CGV)
                 </button>
               </li>
               <li>
@@ -171,7 +179,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 </div>
                 <div className="text-xs text-neutral-400">
                   <span className="text-neutral-200 font-medium block">Intervention à domicile</span>
-                  Métropole Lilloise & Hauts-de-France (Nord 59)
+                  Métropole Lilloise &amp; Hauts-de-France (Nord 59)
+                  <span className="text-neutral-300 block mt-1">Siège : {COMPANY_INFO.address}</span>
                 </div>
               </div>
             </div>
@@ -189,7 +198,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           <div className="flex flex-wrap items-center gap-4 text-neutral-300">
             <span className="flex items-center gap-1.5 text-amber-400 font-semibold">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Garantie Satisfait ou Remboursé</span>
+              <span>Pas de connexion = pas facturé</span>
             </span>
             <span aria-hidden="true" className="text-neutral-700 hidden sm:inline">·</span>
             <span className="flex items-center gap-1.5 text-emerald-400">

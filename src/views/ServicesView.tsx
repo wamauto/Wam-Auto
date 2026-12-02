@@ -38,7 +38,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onNavigate, onSelect
     { label: 'Contrôle de cohérence du kilométrage dans les calculateurs', express: false, complet: false, premium: true },
     { label: 'Contrôle physique des points vitaux (freins, pneus, compartiment moteur)', express: false, complet: false, premium: true },
     { label: 'Bilan d’évaluation complet & conseil négociation d’achat', express: false, complet: false, premium: true },
-    { label: 'Garantie Satisfait ou Remboursé (non facturé si échec de connexion OBD)', express: true, complet: true, premium: true },
+    { label: 'Pas de connexion = pas facturé (non facturé si échec de connexion OBD)', express: true, complet: true, premium: true },
   ];
 
   const steps = [
@@ -204,7 +204,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({ onNavigate, onSelect
             <div className="space-y-1">
               <div className="flex items-center gap-2.5">
                 <h3 className="font-display font-extrabold text-base sm:text-lg text-white">
-                  Garantie Satisfait ou Remboursé
+                  Pas de connexion = pas facturé
                 </h3>
                 <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   Zéro Risque

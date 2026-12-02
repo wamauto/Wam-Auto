@@ -12,7 +12,19 @@ export const PDF_NOEL_PACKS: ToolProduct[] = [
     originalPrice: 368.9,
     inStock: true,
     stockLabel: 'En stock · Offre Pack Noël',
-    svgIconKey: 'battery',
+    image:
+      '/assets/aistudio/Screenshot_20261201_190733_com_android_chrome_ChromeTabbedActivity_edit_302392140077254_1a3beaa8.jpg',
+    images: [
+      '/assets/aistudio/Screenshot_20261201_190733_com_android_chrome_ChromeTabbedActivity_edit_302392140077254_1a3beaa8.jpg',
+      '/assets/aistudio/Screenshot_20261201_190957_com_android_chrome_ChromeTabbedActivity_edit_302644887495423_a9fe3d44.jpg',
+      '/assets/aistudio/Screenshot_20261201_201924_com_android_chrome_ChromeTabbedActivity_edit_302987800560366_b08306ac.jpg',
+      '/assets/aistudio/Screenshot_20261201_190743_com_android_chrome_ChromeTabbedActivity_edit_302423443044025_d0d99033.jpg',
+      '/assets/aistudio/Screenshot_20261201_191003_com_android_chrome_ChromeTabbedActivity_edit_302661823069270_c7610f48.jpg',
+      '/assets/aistudio/Screenshot_20261201_201933_com_android_chrome_ChromeTabbedActivity_edit_302955478522826_0838331c.jpg',
+      '/assets/aistudio/Screenshot_20261201_190739_com_android_chrome_ChromeTabbedActivity_edit_302408221204332_47719fdb.jpg',
+      '/assets/aistudio/Screenshot_20261201_190749_com_android_chrome_ChromeTabbedActivity_edit_302435357847333_ecfc40a4.jpg',
+    ],
+    imageFit: 'contain',
     shortDesc:
       'Pour ne plus jamais rester en panne de batterie cet hiver : on teste, on recharge, on démarre. Économisez 39,90 € sur l’ensemble.',
     specs: [
@@ -21,7 +33,21 @@ export const PDF_NOEL_PACKS: ToolProduct[] = [
       'Testeur de batterie digital 12V BT 175 (réf. 54097) — 129,00 €',
       'Économie immédiate : 329,00 € au lieu de 368,90 € séparément',
     ],
-    weightKg: 4.1,
+    documents: [
+      {
+        label: 'Fiche produit Chargeur 54056 (PDF)',
+        url: '/assets/aistudio/54056_-_Fiche_produit_bc7876f6.pdf',
+      },
+      {
+        label: 'Fiche produit Câbles 04137 (PDF)',
+        url: '/assets/aistudio/04137_-_Fiche_produit_02887186.pdf',
+      },
+      {
+        label: 'Fiche produit Testeur 54097 (PDF)',
+        url: '/assets/aistudio/54097_-_Fiche_produit_ace96e53.pdf',
+      },
+    ],
+    weightKg: 3.65,
     weightNote: 'Poids cumulé estimé',
     shippingRelayPrice: 13.36,
     shippingHomePrice: 16.34,
@@ -40,7 +66,18 @@ export const PDF_NOEL_PACKS: ToolProduct[] = [
     originalPrice: 368,
     inStock: true,
     stockLabel: 'En stock · Offre Pack Noël',
-    svgIconKey: 'battery',
+    image:
+      '/assets/aistudio/Screenshot_20261201_202702_com_android_chrome_ChromeTabbedActivity_edit_303398721894775_1db9b1dd.jpg',
+    images: [
+      '/assets/aistudio/Screenshot_20261201_202702_com_android_chrome_ChromeTabbedActivity_edit_303398721894775_1db9b1dd.jpg',
+      '/assets/aistudio/Screenshot_20261201_201924_com_android_chrome_ChromeTabbedActivity_edit_302987800560366_b08306ac.jpg',
+      '/assets/aistudio/Screenshot_20261201_202708_com_android_chrome_ChromeTabbedActivity_edit_303413736071776_f5b6e256.jpg',
+      '/assets/aistudio/Screenshot_20261201_201933_com_android_chrome_ChromeTabbedActivity_edit_302955478522826_0838331c.jpg',
+      '/assets/aistudio/Screenshot_20261201_202726_com_android_chrome_ChromeTabbedActivity_edit_303486099867396_cc94eab5.jpg',
+      '/assets/aistudio/Screenshot_20261201_202715_com_android_chrome_ChromeTabbedActivity_edit_303434543848623_af18b5a6.jpg',
+      '/assets/aistudio/Screenshot_20261201_202720_com_android_chrome_ChromeTabbedActivity_edit_303459081894779_b58a89da.jpg',
+    ],
+    imageFit: 'contain',
     shortDesc:
       'Le booster qui démarre tout, même par grand froid, avec le testeur pour savoir où en est la batterie. Économisez 39,00 €.',
     specs: [
@@ -48,8 +85,18 @@ export const PDF_NOEL_PACKS: ToolProduct[] = [
       'Testeur de batterie digital 12V BT 175 (réf. 54097) — 129,00 €',
       'Économie immédiate : 329,00 € au lieu de 368,00 € séparément',
     ],
-    weightKg: 1.5,
-    weightNote: 'Poids cumulé estimé',
+    documents: [
+      {
+        label: 'Fiche produit Booster 54150 (PDF)',
+        url: '/assets/aistudio/54150_-_Fiche_produit_8451a915.pdf',
+      },
+      {
+        label: 'Fiche produit Testeur 54097 (PDF)',
+        url: '/assets/aistudio/54097_-_Fiche_produit_ace96e53.pdf',
+      },
+    ],
+    weightKg: 1.35,
+    weightNote: 'Poids fiches cumulé',
     shippingRelayPrice: 6.32,
     shippingHomePrice: 10.96,
     shippingNote: 'Livraison gratuite Métropole Lilloise · Point Relais offert dès 150 €*',
@@ -67,7 +114,13 @@ export const PDF_NOEL_PACKS: ToolProduct[] = [
     originalPrice: 118.7,
     inStock: true,
     stockLabel: 'En stock · Offre Pack Noël',
-    svgIconKey: 'battery',
+    image:
+      '/assets/aistudio/Screenshot_20261201_203412_com_android_chrome_ChromeTabbedActivity_edit_303854928449956_a8a59adb.jpg',
+    images: [
+      '/assets/aistudio/Screenshot_20261201_203412_com_android_chrome_ChromeTabbedActivity_edit_303854928449956_a8a59adb.jpg',
+      '/assets/aistudio/Screenshot_20261201_203427_com_android_chrome_ChromeTabbedActivity_edit_303873935611804_e04291aa.jpg',
+    ],
+    imageFit: 'contain',
     shortDesc:
       'Trois éclairages pour voir clair partout : sous le capot, sous le véhicule et dans les coins. Économisez 19,70 €.',
     specs: [
@@ -76,7 +129,21 @@ export const PDF_NOEL_PACKS: ToolProduct[] = [
       'Torche stylo rechargeable 120 lumens (réf. 02310) — 32,90 €',
       'Économie immédiate : 99,00 € au lieu de 118,70 € séparément',
     ],
-    weightKg: 0.47,
+    documents: [
+      {
+        label: 'Fiche produit Baladeuse 82300 (PDF)',
+        url: '/assets/aistudio/82300_-_Fiche_produit_d479b383.pdf',
+      },
+      {
+        label: 'Notice d’utilisation Baladeuse 82300 (PDF)',
+        url: '/assets/aistudio/82300_-_Notice_d_utilisation_f1ec7957.pdf',
+      },
+      {
+        label: 'Déclaration de conformité CE 82300 (PDF)',
+        url: '/assets/aistudio/82300_-_D_claration_de_conformit__b4d01c9c.pdf',
+      },
+    ],
+    weightKg: 0.43,
     weightNote: 'Poids cumulé estimé',
     shippingRelayPrice: 4.51,
     shippingHomePrice: 9.48,

@@ -50,8 +50,9 @@ export const RgpdView: React.FC<RgpdViewProps> = ({ onNavigate }) => {
           </p>
           <div className="p-4 rounded-xl bg-neutral-950 border border-neutral-800 text-xs space-y-1 font-mono text-neutral-200">
             <div><strong>Entité :</strong> WAM Auto (Entreprise Individuelle)</div>
+            <div><strong>Siège :</strong> {COMPANY_INFO.address}</div>
             <div><strong>Activité :</strong> Diagnostic électronique automobile à domicile</div>
-            <div><strong>Zone :</strong> Métropole de Lille & Hauts-de-France (59)</div>
+            <div><strong>Zone :</strong> Métropole de Lille &amp; Hauts-de-France (59)</div>
             <div><strong>Email :</strong> <a href={`mailto:${COMPANY_INFO.email}`} className="text-amber-400 underline">{COMPANY_INFO.email}</a></div>
             <div><strong>Téléphone :</strong> <a href={`tel:${COMPANY_INFO.phone}`} className="text-amber-400 underline">{COMPANY_INFO.phoneFormatted}</a></div>
           </div>
@@ -162,15 +163,26 @@ export const RgpdView: React.FC<RgpdViewProps> = ({ onNavigate }) => {
         >
           Formulaire de contact & réservation
         </button>
-        <button
-          onClick={() => {
-            onNavigate('cgu');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          className="text-xs text-neutral-400 hover:text-white underline transition-colors cursor-pointer"
-        >
-          Consulter les Mentions Légales & CGU
-        </button>
+        <div className="flex flex-wrap items-center gap-4 text-xs">
+          <button
+            onClick={() => {
+              onNavigate('cgu');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="text-neutral-400 hover:text-white underline transition-colors cursor-pointer"
+          >
+            Mentions Légales &amp; CGU
+          </button>
+          <button
+            onClick={() => {
+              onNavigate('cgv');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="text-neutral-400 hover:text-white underline transition-colors cursor-pointer"
+          >
+            Conditions Générales de Vente (CGV)
+          </button>
+        </div>
       </div>
     </div>
   );

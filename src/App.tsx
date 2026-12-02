@@ -15,10 +15,12 @@ import { OutillageView } from './views/OutillageView';
 import { ContactView } from './views/ContactView';
 import { RgpdView } from './views/RgpdView';
 import { CguView } from './views/CguView';
+import { CgvView } from './views/CgvView';
 import { NotFoundView } from './views/NotFoundView';
 import { CookieBanner } from './components/CookieBanner';
 import { FestiveSnowOverlay, FestiveGarlandBar } from './components/FestiveDecor';
 import { COMPANY_INFO } from './data/servicesData';
+import { PDF_NOEL_PACKS } from './data/pdfPacksData';
 import { trackEvent } from './utils/analytics';
 import { Phone, CalendarCheck, Gift, ArrowRight, TreePine } from 'lucide-react';
 
@@ -88,7 +90,7 @@ export default function App() {
           <span className="inline-flex items-center gap-1.5 font-bold text-amber-300">
             <TreePine className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <Gift className="w-3.5 h-3.5 text-red-400 shrink-0" />
-            <span>Spécial Noël WAM Auto : 10 Packs jusqu’à -69 € &amp; -5 % dès 300 €</span>
+            <span>Spécial Noël WAM Auto : {PDF_NOEL_PACKS.length} Packs jusqu’à -69 € &amp; -5 % dès 300 €</span>
           </span>
           <span aria-hidden="true" className="text-neutral-600 hidden sm:inline">·</span>
           <span className="text-emerald-400 font-bold">
@@ -176,6 +178,10 @@ export default function App() {
 
         {currentPage === 'cgu' && (
           <CguView onNavigate={navigateTo} />
+        )}
+
+        {currentPage === 'cgv' && (
+          <CgvView onNavigate={navigateTo} />
         )}
 
         {currentPage === '404' && (
