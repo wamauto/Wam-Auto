@@ -1764,7 +1764,7 @@ export const PDF_EXTRA_CATALOG: ToolProduct[] = [
   },
   {
     "id": "stilker-cle-a-rochet-pneumatique-1-2-102-nm",
-    "sku": "Réf. 05967",
+    "sku": "Réf. 06967",
     "name": "Clé à rochet pneumatique 1/2\" 102 Nm",
     "brand": "STILKER",
     "productType": "Clé à rochet",
@@ -4662,6 +4662,12 @@ export const PDF_EXTRA_CATALOG: ToolProduct[] = [
       "IP20 / IP40",
       "Durée de vie 50 000 h",
       "Usage : bureaux"
+    ],
+    "documents": [
+      {
+        "label": "Fiche produit (PDF)",
+        "url": "https://pim-topaz.asset.akeneo.cloud/ficheproduit/media/82570_fiche_produit_S01582570_MAJSODISE.pdf"
+      }
     ],
     "warranty": "5 ans",
     "weightKg": 2,
