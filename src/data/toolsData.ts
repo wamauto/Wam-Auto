@@ -1,6 +1,7 @@
 import { ToolProduct, ToolDomain } from '../types';
 import { PDF_EXTRA_CATALOG } from './pdfCatalogData';
 import { PDF_NOEL_PACKS } from './pdfPacksData';
+import { SODISE_IMG_BASE, SODISE_IMAGES } from './sodiseImages';
 
 export const TOOL_DOMAINS: ToolDomain[] = [
   'Rangement & servantes',
@@ -965,9 +966,27 @@ const FEATURED_CURATED_TOOLS: ToolProduct[] = [
   },
 ];
 
+const enrichWithSodiseImage = (product: ToolProduct): ToolProduct => {
+  const hasExistingImage =
+    Boolean(product.image) || Boolean(product.images && product.images.length > 0);
+  if (hasExistingImage) return product;
+
+  const refKey = product.sku.replace(/^Réf\.\s*/i, '').replace(/\s+/g, '');
+  const sodiseHash = SODISE_IMAGES[refKey];
+  if (!sodiseHash) return product;
+
+  const imageUrl = `${SODISE_IMG_BASE}${sodiseHash}.jpg`;
+  return {
+    ...product,
+    image: imageUrl,
+    images: [imageUrl],
+    imageFit: 'contain',
+  };
+};
+
 export const TOOLS_CATALOG: ToolProduct[] = [
   ...FEATURED_CURATED_TOOLS,
   ...PDF_NOEL_PACKS,
   ...PDF_EXTRA_CATALOG,
-];
+].map(enrichWithSodiseImage);
 

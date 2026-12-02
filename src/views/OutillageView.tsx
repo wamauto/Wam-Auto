@@ -880,12 +880,21 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               className="w-full px-4 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-neutral-900/90 transition-colors cursor-pointer"
                             >
                               <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-11 h-11 rounded-lg bg-white/95 border border-neutral-800 overflow-hidden shrink-0 flex items-center justify-center">
+                                <div
+                                  className={`w-11 h-11 rounded-lg border border-neutral-800 overflow-hidden shrink-0 flex items-center justify-center ${
+                                    hasImg ? 'bg-white' : 'bg-[#121318]'
+                                  }`}
+                                >
                                   {hasImg ? (
                                     <img
                                       src={item.image}
                                       alt={item.name}
+                                      loading="lazy"
+                                      decoding="async"
                                       referrerPolicy="no-referrer"
+                                      onError={() =>
+                                        setFailedImages((prev) => ({ ...prev, [item.id]: true }))
+                                      }
                                       className="w-full h-full object-contain p-1"
                                     />
                                   ) : (
@@ -1821,7 +1830,12 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         <img
                           src={currentImg}
                           alt={activeProduct.name}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
+                          onError={() =>
+                            setFailedImages((prev) => ({ ...prev, [activeProduct.id]: true }))
+                          }
                           className={`w-full h-full max-h-[340px] object-center ${
                             activeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover'
                           }`}
