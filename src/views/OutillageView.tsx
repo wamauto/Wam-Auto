@@ -44,6 +44,7 @@ import {
   Gift,
   Snowflake,
   ArrowRight,
+  ArrowLeft,
   Tag,
   TreePine,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ import { ToolPacksSection } from '../components/outillage/ToolPacksSection';
 import { ToolSavSection } from '../components/outillage/ToolSavSection';
 import { SpecificToolRequestSection } from '../components/outillage/SpecificToolRequestSection';
 import { PackVisual } from '../components/outillage/PackVisual';
+import { pageToPath } from '../utils/seoManager';
 
 interface OutillageViewProps {
   onNavigate: (page: PageView) => void;
@@ -61,6 +63,8 @@ interface OutillageViewProps {
   setCartOpen?: React.Dispatch<React.SetStateAction<boolean>>;
   initialScrollTarget?: string | null;
   onClearScrollTarget?: () => void;
+  selectedProductSlug?: string | null;
+  onSelectProductSlug?: (slug: string | null) => void;
 }
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'name-asc';
@@ -115,6 +119,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
   setCartOpen: setExternalCartOpen,
   initialScrollTarget,
   onClearScrollTarget,
+  selectedProductSlug = null,
+  onSelectProductSlug,
 }) => {
   // Search & Multi-Filters State
   const [searchQuery, setSearchQuery] = useState('');
@@ -186,12 +192,29 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
   const [modalQty, setModalQty] = useState(1);
   const [selectedVersionId, setSelectedVersionId] = useState<string>('seul');
   const [selectedTopId, setSelectedTopId] = useState<string>('bois-25');
+  const [routeImageIdx, setRouteImageIdx] = useState(0);
+  const [routeQty, setRouteQty] = useState(1);
   const [internalCart, setInternalCart] = useState<ToolCartItem[]>([]);
   const [internalCartOpen, setInternalCartOpen] = useState(false);
   const cart = externalCart ?? internalCart;
   const setCart = setExternalCart ?? setInternalCart;
   const cartOpen = externalCartOpen ?? internalCartOpen;
   const setCartOpen = setExternalCartOpen ?? setInternalCartOpen;
+
+  const routeProduct = useMemo(() => {
+    if (!selectedProductSlug) return null;
+    return TOOLS_CATALOG.find((p) => p.id === selectedProductSlug) || null;
+  }, [selectedProductSlug]);
+
+  useEffect(() => {
+    if (!routeProduct) return;
+    setRouteImageIdx(0);
+    setRouteQty(1);
+    if (routeProduct.variants && routeProduct.variants.length > 0) {
+      setSelectedVersionId(routeProduct.variants[0].versionId);
+      setSelectedTopId(routeProduct.variants[0].topId || '');
+    }
+  }, [routeProduct?.id]);
 
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
 
@@ -424,19 +447,26 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       setSelectedVersionId(product.variants[0].versionId);
       setSelectedTopId(product.variants[0].topId || '');
     }
+    onSelectProductSlug?.(product.id);
+  };
+
+  const closeProductModal = () => {
+    setActiveProduct(null);
+    onSelectProductSlug?.(null);
   };
 
   const activeVariant = useMemo(() => {
-    if (!activeProduct?.variants || activeProduct.variants.length === 0) return null;
-    const hasTopOptions = Boolean(activeProduct.topOptions && activeProduct.topOptions.length > 0);
+    const targetProduct = activeProduct || routeProduct;
+    if (!targetProduct?.variants || targetProduct.variants.length === 0) return null;
+    const hasTopOptions = Boolean(targetProduct.topOptions && targetProduct.topOptions.length > 0);
     return (
-      activeProduct.variants.find((v) =>
+      targetProduct.variants.find((v) =>
         hasTopOptions
           ? v.versionId === selectedVersionId && v.topId === selectedTopId
           : v.versionId === selectedVersionId
-      ) || activeProduct.variants[0]
+      ) || targetProduct.variants[0]
     );
-  }, [activeProduct, selectedVersionId, selectedTopId]);
+  }, [activeProduct, routeProduct, selectedVersionId, selectedTopId]);
 
   const handleOpenProductCart = (product: ToolProduct) => {
     if (product.variants && product.variants.length > 0) {
@@ -752,6 +782,462 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
   return (
     <div className="space-y-12 pb-24 pt-4 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+      {/* Dedicated Indexable Product Page when visited via /outillage/<slug> */}
+      {routeProduct && !activeProduct && (() => {
+        const isPackRoute = Boolean(routeProduct.isPack);
+        const existingGallery =
+          activeVariant && activeVariant.images.length > 0
+            ? activeVariant.images
+            : routeProduct.images && routeProduct.images.length > 0
+              ? routeProduct.images
+              : routeProduct.image
+                ? [routeProduct.image]
+                : [];
+        const totalSlides = isPackRoute ? 1 + existingGallery.length : existingGallery.length;
+        const safeImgIdx = Math.min(routeImageIdx, Math.max(0, totalSlides - 1));
+        const currentImg = isPackRoute
+          ? safeImgIdx > 0
+            ? existingGallery[safeImgIdx - 1]
+            : null
+          : existingGallery[safeImgIdx] || activeVariant?.image || routeProduct.image;
+        const showingPackVisual = isPackRoute && safeImgIdx === 0;
+        const displayedSku = activeVariant ? activeVariant.sku : routeProduct.sku;
+        const displayedPrice = activeVariant ? activeVariant.price : routeProduct.price;
+        const displayedWarranty = activeVariant ? activeVariant.warranty : routeProduct.warranty;
+        const displayedWeightKg = activeVariant?.weightKg ?? routeProduct.weightKg;
+        const computedShipping =
+          displayedWeightKg !== undefined
+            ? calculateShippingFromProductWeight(displayedWeightKg)
+            : null;
+        const pageRelayPrice = computedShipping
+          ? computedShipping.relayPrice
+          : routeProduct.shippingRelayPrice;
+        const pageHomePrice = computedShipping
+          ? computedShipping.homePrice
+          : routeProduct.shippingHomePrice;
+        const pageShippingNote = computedShipping?.isPallet
+          ? PALLET_SHIPPING_NOTE
+          : routeProduct.shippingNote;
+        const modulesList = activeVariant?.moduleDetails ?? routeProduct.moduleDetails;
+
+        return (
+          <article
+            id="fiche-produit-seo"
+            className="rounded-3xl border border-amber-400/35 bg-neutral-950 shadow-2xl overflow-hidden"
+          >
+            {/* Breadcrumb Bar */}
+            <div className="px-6 py-4 border-b border-neutral-800/80 bg-neutral-900/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <nav aria-label="Fil d'Ariane" className="flex items-center gap-2 text-neutral-400 flex-wrap">
+                <a
+                  href={pageToPath('home')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('home');
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  Accueil
+                </a>
+                <span aria-hidden="true">/</span>
+                <a
+                  href={pageToPath('outillage')}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onSelectProductSlug?.(null);
+                  }}
+                  className="hover:text-amber-400 transition-colors"
+                >
+                  Outillage professionnel
+                </a>
+                <span aria-hidden="true">/</span>
+                <span className="text-amber-400 font-semibold truncate">{routeProduct.name}</span>
+              </nav>
+
+              <a
+                href={pageToPath('outillage')}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onSelectProductSlug?.(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-200 font-semibold transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
+                <span>Voir tout le catalogue</span>
+              </a>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12">
+              {/* Left Gallery */}
+              <div
+                className={`lg:col-span-5 flex flex-col justify-between p-6 ${
+                  showingPackVisual ||
+                  (currentImg && !failedImages[routeProduct.id] && routeProduct.imageFit === 'contain')
+                    ? 'bg-white'
+                    : 'bg-[#121318]'
+                }`}
+              >
+                <div className="flex-1 flex items-center justify-center min-h-[280px] lg:min-h-[380px]">
+                  {showingPackVisual ? (
+                    <div className="w-full max-w-[360px] mx-auto">
+                      <PackVisual pack={routeProduct} />
+                    </div>
+                  ) : currentImg && !failedImages[routeProduct.id] ? (
+                    <img
+                      src={currentImg}
+                      alt={`${routeProduct.name} - ${routeProduct.brand} Réf. ${displayedSku}`}
+                      referrerPolicy="no-referrer"
+                      onError={() =>
+                        setFailedImages((prev) => ({ ...prev, [routeProduct.id]: true }))
+                      }
+                      className={`w-full h-full max-h-[380px] object-center ${
+                        routeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover rounded-xl'
+                      }`}
+                    />
+                  ) : (
+                    renderSvgIllustration(routeProduct)
+                  )}
+                </div>
+
+                {((isPackRoute && existingGallery.length > 0) ||
+                  (!isPackRoute && existingGallery.length > 1)) && (
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-neutral-200/80 mt-4">
+                    {isPackRoute && (
+                      <button
+                        type="button"
+                        onClick={() => setRouteImageIdx(0)}
+                        aria-label={`Visuel principal du pack ${routeProduct.name}`}
+                        className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-0.5 bg-white cursor-pointer transition-all ${
+                          safeImgIdx === 0
+                            ? 'border-amber-500 ring-2 ring-amber-400/30'
+                            : 'border-neutral-200 opacity-70 hover:opacity-100'
+                        }`}
+                      >
+                        <PackVisual pack={routeProduct} compact />
+                      </button>
+                    )}
+                    {existingGallery.map((imgUrl, idx) => {
+                      const targetIdx = isPackRoute ? idx + 1 : idx;
+                      return (
+                        <button
+                          key={`${imgUrl}-${idx}`}
+                          type="button"
+                          onClick={() => setRouteImageIdx(targetIdx)}
+                          className={`w-14 h-14 rounded-lg overflow-hidden border-2 p-1 bg-white cursor-pointer transition-all ${
+                            safeImgIdx === targetIdx
+                              ? 'border-amber-500 ring-2 ring-amber-400/30'
+                              : 'border-neutral-200 opacity-70 hover:opacity-100'
+                          }`}
+                        >
+                          <img
+                            src={imgUrl}
+                            alt={`${routeProduct.name} - ${routeProduct.brand} Réf. ${displayedSku} vue ${idx + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-contain"
+                          />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Right Details */}
+              <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-between space-y-6">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
+                    <span className="text-amber-400 font-bold uppercase">{routeProduct.brand}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{routeProduct.domain}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono text-neutral-200 font-semibold">Réf. {displayedSku}</span>
+                  </div>
+
+                  <div>
+                    <h1 className="font-display font-extrabold text-2xl sm:text-3xl lg:text-4xl text-white tracking-tight">
+                      {routeProduct.name}
+                    </h1>
+                    <p className="text-xs text-neutral-400 mt-1.5">
+                      Catégorie : <strong className="text-neutral-200">{routeProduct.productType}</strong>
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-baseline justify-between gap-3 py-3 border-y border-neutral-800">
+                    <div className="flex items-baseline gap-3">
+                      <span className="font-display font-black text-3xl sm:text-4xl text-amber-400 tabular-nums">
+                        {formatEuro(displayedPrice)}
+                      </span>
+                      {routeProduct.originalPrice && (
+                        <span className="text-sm text-neutral-500 line-through tabular-nums">
+                          {formatEuro(routeProduct.originalPrice)}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs font-medium text-emerald-400">
+                      {activeVariant
+                        ? activeVariant.topLabel
+                          ? `${activeVariant.versionLabel} · ${activeVariant.topLabel}`
+                          : activeVariant.versionLabel
+                        : routeProduct.stockLabel || (routeProduct.inStock ? 'En stock' : 'Sur commande')}
+                    </span>
+                  </div>
+
+                  {routeProduct.variants && routeProduct.versionOptions && (
+                    <div className="p-4 rounded-2xl bg-neutral-900/80 border border-amber-400/30 space-y-4">
+                      <div className="space-y-2">
+                        <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
+                          {routeProduct.versionOptionLabel ||
+                            (routeProduct.topOptions && routeProduct.topOptions.length > 0
+                              ? '1. Version d’équipement :'
+                              : 'Version d’équipement :')}
+                        </span>
+                        <div
+                          className={`grid grid-cols-1 gap-2 ${
+                            routeProduct.versionOptions.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
+                          }`}
+                        >
+                          {routeProduct.versionOptions.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedVersionId(opt.id);
+                                setRouteImageIdx(0);
+                              }}
+                              className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer ${
+                                selectedVersionId === opt.id
+                                  ? 'bg-amber-400/15 border-amber-400 text-white'
+                                  : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
+                              }`}
+                            >
+                              <span className="text-xs font-bold block">{opt.label}</span>
+                              {opt.sublabel && (
+                                <span className="text-[11px] text-neutral-400 block">{opt.sublabel}</span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {routeProduct.topOptions && routeProduct.topOptions.length > 0 && (
+                        <div className="space-y-2">
+                          <span className="text-xs font-bold uppercase tracking-wider text-neutral-300 block">
+                            2. Plan de travail :
+                          </span>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            {routeProduct.topOptions.map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedTopId(opt.id);
+                                  setRouteImageIdx(0);
+                                }}
+                                className={`p-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                  selectedTopId === opt.id
+                                    ? 'bg-amber-400/15 border-amber-400 text-amber-300'
+                                    : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:border-neutral-700 hover:text-neutral-200'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <p className="text-sm text-neutral-300 leading-relaxed">
+                    {activeVariant?.summary || routeProduct.shortDesc}
+                  </p>
+
+                  {routeProduct.longDesc && (
+                    <p className="text-xs sm:text-sm text-neutral-400 leading-relaxed whitespace-pre-line bg-neutral-900/60 border border-neutral-800/80 rounded-xl p-4">
+                      {routeProduct.longDesc}
+                    </p>
+                  )}
+
+                  {modulesList && modulesList.length > 0 && (
+                    <div className="space-y-2.5">
+                      <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+                        Détail des modules inclus :
+                      </span>
+                      <div className="grid grid-cols-1 gap-2">
+                        {modulesList.map((mod) => (
+                          <div
+                            key={mod.title}
+                            className="p-3.5 rounded-xl bg-neutral-900/70 border border-neutral-800 space-y-1.5"
+                          >
+                            <h2 className="text-xs font-bold text-white">{mod.title}</h2>
+                            <ul className="space-y-1 text-[11px] text-neutral-300">
+                              {mod.items.map((line, i) => (
+                                <li key={i} className="flex items-start gap-1.5">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0 mt-0.5" />
+                                  <span>{line}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {routeProduct.specs.length > 0 && (
+                    <div className="space-y-2">
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-300">
+                        Caractéristiques techniques :
+                      </h2>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-neutral-300">
+                        {routeProduct.specs.map((spec, idx) => (
+                          <li key={idx} className="flex items-start gap-2">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                            <span>{spec}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {routeProduct.documents && routeProduct.documents.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-neutral-300">
+                        Documents PDF à télécharger
+                      </h2>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {routeProduct.documents.map((doc) => (
+                          <a
+                            key={doc.url}
+                            href={doc.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-400/50 text-xs text-neutral-200 transition-colors"
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <FileText className="w-4 h-4 text-amber-400 shrink-0" />
+                              <span className="truncate font-medium">{doc.label}</span>
+                            </span>
+                            <ExternalLink className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="pt-2 space-y-1 text-xs text-neutral-400">
+                    {displayedWeightKg !== undefined && (
+                      <div>
+                        <strong className="text-neutral-200">Poids produit :</strong>{' '}
+                        {formatWeightKg(displayedWeightKg)}
+                      </div>
+                    )}
+                    {displayedWarranty && (
+                      <div>
+                        <strong className="text-neutral-200">Garantie :</strong> {displayedWarranty}
+                      </div>
+                    )}
+                    {(pageShippingNote || pageRelayPrice !== undefined || pageHomePrice !== undefined) && (
+                      <div>
+                        <strong className="text-neutral-200">Livraison :</strong> Main propre MEL : 0 €
+                        {pageShippingNote && (
+                          <span>
+                            {' · '}
+                            <strong className="text-amber-300">{pageShippingNote}</strong>
+                          </span>
+                        )}
+                        {pageRelayPrice !== undefined && (
+                          <span>
+                            {' · '}Point Relais :{' '}
+                            {pageRelayPrice === 0 || displayedPrice >= 150 ? (
+                              <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
+                            ) : (
+                              <strong className="text-amber-300">{formatEuro(pageRelayPrice)}</strong>
+                            )}
+                          </span>
+                        )}
+                        {pageHomePrice !== undefined && (
+                          <span>
+                            {' · '}Domicile : <strong className="text-amber-300">{formatEuro(pageHomePrice)}</strong>
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Add to Cart Row */}
+                <div className="pt-4 border-t border-neutral-800 flex flex-wrap items-center gap-3">
+                  <div className="flex items-center bg-neutral-900 border border-neutral-800 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setRouteQty((q) => Math.max(1, q - 1))}
+                      aria-label="Diminuer la quantité"
+                      className="p-3 text-neutral-400 hover:text-white cursor-pointer"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="px-3 font-mono text-sm font-bold text-white tabular-nums">
+                      {routeQty}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRouteQty((q) => q + 1)}
+                      aria-label="Augmenter la quantité"
+                      className="p-3 text-neutral-400 hover:text-white cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const variantWeight = activeVariant?.weightKg ?? routeProduct.weightKg;
+                      const variantShipping =
+                        variantWeight !== undefined
+                          ? calculateShippingFromProductWeight(variantWeight)
+                          : null;
+                      const itemToCart: ToolProduct = activeVariant
+                        ? {
+                            ...routeProduct,
+                            id: `${routeProduct.id}__${activeVariant.id}`,
+                            sku: activeVariant.sku,
+                            name: `${routeProduct.name.replace(' (Personnalisable)', '')} — ${
+                              activeVariant.topLabel
+                                ? `${activeVariant.versionLabel} · ${activeVariant.topLabel}`
+                                : activeVariant.versionLabel
+                            }`,
+                            price: activeVariant.price,
+                            weightKg: variantWeight,
+                            shippingRelayPrice: variantShipping
+                              ? variantShipping.relayPrice
+                              : routeProduct.shippingRelayPrice,
+                            shippingHomePrice: variantShipping
+                              ? variantShipping.homePrice
+                              : routeProduct.shippingHomePrice,
+                            shippingNote: variantShipping?.isPallet
+                              ? PALLET_SHIPPING_NOTE
+                              : routeProduct.shippingNote,
+                            warranty: activeVariant.warranty,
+                            image: activeVariant.image,
+                            images: activeVariant.images,
+                          }
+                        : routeProduct;
+                      addToCart(itemToCart, routeQty);
+                      setCartOpen(true);
+                    }}
+                    className="flex-1 min-w-[220px] py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    <span>Ajouter à mon panier ({formatEuro(displayedPrice * routeQty)})</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </article>
+        );
+      })()}
+
       {/* 1. Storefront Hero Banner */}
       <section className="relative z-20 rounded-3xl border border-amber-400/35 bg-neutral-900 shadow-2xl overflow-hidden">
         <div className="absolute inset-0 z-0 rounded-3xl overflow-hidden">
@@ -777,9 +1263,15 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
               <span className="text-neutral-300">Particuliers &amp; Professionnels</span>
             </div>
 
-            <h1 className="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight leading-[1.1] text-balance">
-              Vente d’Outillage <span className="text-gold-gradient">Tous Domaines</span>
-            </h1>
+            {routeProduct && !activeProduct ? (
+              <h2 className="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight leading-[1.1] text-balance">
+                Vente d’Outillage <span className="text-gold-gradient">Tous Domaines</span>
+              </h2>
+            ) : (
+              <h1 className="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight leading-[1.1] text-balance">
+                Vente d’Outillage <span className="text-gold-gradient">Tous Domaines</span>
+              </h1>
+            )}
 
             <p className="text-sm sm:text-base text-neutral-300 max-w-2xl leading-relaxed">
               Équipez-vous pour <strong className="text-white">tous types de travaux</strong> : mécanique automobile, bricolage, bâtiment, électroportatif, électricité, plomberie, jardinage et atelier. Recherchez et filtrez facilement par <strong className="text-white">marque, produit et domaine</strong>.
@@ -892,7 +1384,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                   ) : hasImg ? (
                                     <img
                                       src={item.image}
-                                      alt={item.name}
+                                      alt={`${item.name} - ${item.brand} Réf. ${item.sku}`}
                                       loading="lazy"
                                       decoding="async"
                                       referrerPolicy="no-referrer"
@@ -1558,7 +2050,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       ) : showImage ? (
                         <img
                           src={product.image}
-                          alt={`${product.name} - ${product.brand}`}
+                          alt={`${product.name} - ${product.brand} Réf. ${product.sku}`}
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"
@@ -1590,11 +2082,17 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           )}
                         </div>
 
-                        <h2
-                          onClick={() => openProductModal(product, 0)}
-                          className="font-display font-semibold text-base text-white leading-snug cursor-pointer hover:text-amber-300 transition-colors"
-                        >
-                          {product.name}
+                        <h2 className="font-display font-semibold text-base text-white leading-snug">
+                          <a
+                            href={pageToPath('outillage', product.id)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              openProductModal(product, 0);
+                            }}
+                            className="hover:text-amber-300 transition-colors"
+                          >
+                            {product.name}
+                          </a>
                         </h2>
 
                         <p className="text-xs text-neutral-400 line-clamp-2 leading-relaxed">
@@ -1616,11 +2114,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               <span aria-hidden="true">·</span>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setActiveProduct(product);
-                                  setActiveModalImageIdx(0);
-                                  setModalQty(1);
-                                }}
+                                onClick={() => openProductModal(product, 0)}
                                 className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 font-medium cursor-pointer"
                               >
                                 <FileText className="w-3 h-3" />
@@ -1804,7 +2298,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       {activeProduct && (
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setActiveProduct(null)}
+          onClick={closeProductModal}
         >
           <div
             className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl bg-neutral-950 border border-neutral-800 shadow-2xl"
@@ -1851,7 +2345,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       ) : currentImg && !failedImages[activeProduct.id] ? (
                         <img
                           src={currentImg}
-                          alt={activeProduct.name}
+                          alt={`${activeProduct.name} - ${activeProduct.brand} Réf. ${displayedSku}`}
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"
@@ -1899,7 +2393,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             >
                               <img
                                 src={imgUrl}
-                                alt={`${activeProduct.name} vue ${idx + 1}`}
+                                alt={`${activeProduct.name} - ${activeProduct.brand} Réf. ${displayedSku} vue ${idx + 1}`}
                                 referrerPolicy="no-referrer"
                                 className="w-full h-full object-contain"
                               />
@@ -1923,7 +2417,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={() => setActiveProduct(null)}
+                          onClick={closeProductModal}
                           aria-label="Fermer la fiche produit"
                           className="p-1.5 rounded-lg bg-neutral-900 text-neutral-400 hover:text-white cursor-pointer shrink-0"
                         >
@@ -2251,7 +2745,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               }
                             : activeProduct;
                           addToCart(itemToCart, modalQty);
-                          setActiveProduct(null);
+                          closeProductModal();
                           setCartOpen(true);
                         }}
                         className="flex-1 py-3 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"

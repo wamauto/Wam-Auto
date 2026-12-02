@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { FestiveCornerOrnament, FestiveGarlandBar } from '../FestiveDecor';
 import { PackVisual } from './PackVisual';
+import { pageToPath } from '../../utils/seoManager';
 
 interface ToolPacksSectionProps {
   packs: ToolProduct[];
@@ -113,7 +114,7 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                   ) : showImage ? (
                     <img
                       src={pack.image}
-                      alt={`${pack.name} - ${pack.brand}`}
+                      alt={`${pack.name} - ${pack.brand} Réf. ${pack.sku}`}
                       referrerPolicy="no-referrer"
                       onError={() => onImageError(pack.id)}
                       className={`w-full max-h-[260px] object-center transition-transform duration-300 hover:scale-103 ${
@@ -154,7 +155,7 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                       >
                         <img
                           src={imgUrl}
-                          alt={`${pack.name} élément ${idx + 1}`}
+                          alt={`${pack.name} - ${pack.brand} Réf. ${pack.sku} vue ${idx + 1}`}
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-contain"
                         />
@@ -179,11 +180,17 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                   </div>
 
                   <div className="space-y-2">
-                    <h3
-                      onClick={() => onViewProduct(pack, 0)}
-                      className="font-display font-extrabold text-xl sm:text-2xl text-white leading-snug cursor-pointer hover:text-amber-300 transition-colors"
-                    >
-                      {pack.name}
+                    <h3 className="font-display font-extrabold text-xl sm:text-2xl text-white leading-snug">
+                      <a
+                        href={pageToPath('outillage', pack.id)}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onViewProduct(pack, 0);
+                        }}
+                        className="hover:text-amber-300 transition-colors"
+                      >
+                        {pack.name}
+                      </a>
                     </h3>
                     <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
                       {pack.shortDesc}

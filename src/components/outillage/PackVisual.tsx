@@ -20,9 +20,10 @@ const PlusBadge: React.FC<{ className?: string }> = ({ className = '' }) => (
 
 const TilePhoto: React.FC<{
   item: PackComponentVisualItem;
+  packBrand: string;
   compact?: boolean;
   extraCount?: number;
-}> = ({ item, compact = false, extraCount = 0 }) => {
+}> = ({ item, packBrand, compact = false, extraCount = 0 }) => {
   const [errored, setErrored] = useState(false);
 
   return (
@@ -36,7 +37,7 @@ const TilePhoto: React.FC<{
       {!errored && item.image ? (
         <img
           src={item.image}
-          alt={item.name}
+          alt={`${item.name} - ${packBrand} Réf. ${item.ref}`}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
@@ -98,7 +99,7 @@ export const PackVisual: React.FC<PackVisualProps> = ({
                 key={`${item.ref}-${idx}`}
                 className={miniItems.length === 3 && idx === 0 ? 'row-span-2' : ''}
               >
-                <TilePhoto item={item} compact />
+                <TilePhoto item={item} packBrand={pack.brand} compact />
               </div>
             ))}
           </div>
@@ -129,24 +130,24 @@ export const PackVisual: React.FC<PackVisualProps> = ({
             </div>
           ) : count === 1 ? (
             <div className="w-full h-full max-w-[82%] max-h-[88%] mx-auto">
-              <TilePhoto item={items[0]} />
+              <TilePhoto item={items[0]} packBrand={pack.brand} />
             </div>
           ) : count === 2 ? (
             <div className="w-full h-full grid grid-cols-2 gap-2 relative">
-              <TilePhoto item={items[0]} />
-              <TilePhoto item={items[1]} />
+              <TilePhoto item={items[0]} packBrand={pack.brand} />
+              <TilePhoto item={items[1]} packBrand={pack.brand} />
               <PlusBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
             </div>
           ) : count === 3 ? (
             <div className="w-full h-full grid grid-cols-2 grid-rows-2 gap-1.5 relative">
               <div className="row-span-2 min-h-0">
-                <TilePhoto item={items[0]} />
+                <TilePhoto item={items[0]} packBrand={pack.brand} />
               </div>
               <div className="min-h-0">
-                <TilePhoto item={items[1]} />
+                <TilePhoto item={items[1]} packBrand={pack.brand} />
               </div>
               <div className="min-h-0">
-                <TilePhoto item={items[2]} />
+                <TilePhoto item={items[2]} packBrand={pack.brand} />
               </div>
               <PlusBadge className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />
               <PlusBadge className="absolute left-[75%] top-1/2 -translate-x-1/2 -translate-y-1/2" />
@@ -157,6 +158,7 @@ export const PackVisual: React.FC<PackVisualProps> = ({
                 <div key={`${item.ref}-${idx}`} className="min-h-0">
                   <TilePhoto
                     item={item}
+                    packBrand={pack.brand}
                     extraCount={idx === 3 ? extraCount : 0}
                   />
                 </div>

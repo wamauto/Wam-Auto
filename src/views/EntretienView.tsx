@@ -6,6 +6,8 @@ import {
   MAINTENANCE_NOTICE 
 } from '../data/maintenanceData';
 import { COMPANY_INFO } from '../data/servicesData';
+import { CITY_PAGES } from '../data/cityPagesData';
+import { MECHANIC_FAQ_ITEMS } from '../utils/seoManager';
 import { 
   Wrench, 
   Droplets, 
@@ -528,6 +530,56 @@ export const EntretienView: React.FC<EntretienViewProps> = ({
               <p className="text-xs text-neutral-400 leading-relaxed">{item.desc}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* 6B. FAQ Mécanique à domicile + Pages Villes */}
+      <section className="space-y-8">
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-amber-400">
+            Questions Fréquentes
+          </span>
+          <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white">
+            FAQ – Mécanicien à domicile dans le Nord
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {MECHANIC_FAQ_ITEMS.map((item, idx) => (
+            <div
+              key={idx}
+              className="p-5 rounded-2xl bg-neutral-900/60 border border-neutral-800 space-y-2"
+            >
+              <h3 className="font-bold text-sm text-white flex items-start gap-2">
+                <HelpCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>{item.q}</span>
+              </h3>
+              <p className="text-xs text-neutral-400 leading-relaxed pl-6">
+                {item.a}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div className="p-6 rounded-2xl bg-neutral-950 border border-neutral-800 space-y-3">
+          <span className="text-xs font-bold uppercase tracking-wider text-amber-400 block">
+            Zones d’intervention mécanicien à domicile (MEL — Déplacement offert)
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {CITY_PAGES.map((city) => (
+              <a
+                key={city.id}
+                href={city.slug}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(city.id);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 hover:border-amber-400/50 text-xs text-neutral-200 hover:text-amber-300 transition-colors"
+              >
+                Mécanicien à domicile {city.cityName}
+              </a>
+            ))}
+          </div>
         </div>
       </section>
 

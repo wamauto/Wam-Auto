@@ -1,4 +1,23 @@
-export type PageView = 'home' | 'about' | 'services' | 'entretien' | 'outillage' | 'contact' | 'cgu' | 'cgv' | 'rgpd' | '404';
+export type CityPageId =
+  | 'city-roubaix'
+  | 'city-tourcoing'
+  | 'city-lille'
+  | 'city-croix'
+  | 'city-villeneuve-dascq'
+  | 'city-wattrelos';
+
+export type PageView =
+  | 'home'
+  | 'about'
+  | 'services'
+  | 'entretien'
+  | 'outillage'
+  | 'contact'
+  | 'cgu'
+  | 'cgv'
+  | 'rgpd'
+  | '404'
+  | CityPageId;
 
 export type ServiceTierId = 'express' | 'complet' | 'premium' | 'entretien-complet' | 'autre';
 

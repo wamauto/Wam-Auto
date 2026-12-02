@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://wam-auto.fr/sitemap.xml
+Sitemap: https://wamauto.com/sitemap.xml

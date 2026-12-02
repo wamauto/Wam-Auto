@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { PageView, ServiceTierId, ToolCartItem } from './types';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -17,15 +17,32 @@ import { RgpdView } from './views/RgpdView';
 import { CguView } from './views/CguView';
 import { CgvView } from './views/CgvView';
 import { NotFoundView } from './views/NotFoundView';
+import { CityMechanicView } from './views/CityMechanicView';
 import { CookieBanner } from './components/CookieBanner';
 import { FestiveSnowOverlay, FestiveGarlandBar } from './components/FestiveDecor';
 import { COMPANY_INFO } from './data/servicesData';
 import { PDF_NOEL_PACKS } from './data/pdfPacksData';
+import { TOOLS_CATALOG } from './data/toolsData';
+import { CITY_PAGES_BY_ID } from './data/cityPagesData';
 import { trackEvent } from './utils/analytics';
+import {
+  isCityPage,
+  pageToPath,
+  parseRoute,
+  updateSeoHead,
+} from './utils/seoManager';
 import { Phone, CalendarCheck, Gift, ArrowRight, TreePine } from 'lucide-react';
 
 export default function App() {
-  const [currentPage, setCurrentPage] = useState<PageView>('home');
+  const initialRoute = useMemo(
+    () => parseRoute(typeof window !== 'undefined' ? window.location.pathname : '/', TOOLS_CATALOG),
+    []
+  );
+
+  const [currentPage, setCurrentPage] = useState<PageView>(initialRoute.page);
+  const [selectedProductSlug, setSelectedProductSlug] = useState<string | null>(
+    initialRoute.productSlug
+  );
   const [selectedServiceId, setSelectedServiceId] = useState<ServiceTierId>('complet');
   const [selectedMotorType, setSelectedMotorType] = useState<'thermique' | 'hybride' | 'electrique'>('thermique');
   const [selectedCity, setSelectedCity] = useState<string>('');
@@ -39,9 +56,36 @@ export default function App() {
 
   const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  const activeRouteProduct = useMemo(() => {
+    if (currentPage !== 'outillage' || !selectedProductSlug) return null;
+    return TOOLS_CATALOG.find((p) => p.id === selectedProductSlug) || null;
+  }, [currentPage, selectedProductSlug]);
+
+  const syncHistoryPath = useCallback((page: PageView, productSlug?: string | null) => {
+    if (typeof window === 'undefined' || page === '404') return;
+    const nextPath = pageToPath(page, productSlug);
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({ page, productSlug: productSlug || null }, '', nextPath);
+    }
+  }, []);
+
   useEffect(() => {
-    trackEvent('page_view', { page: currentPage });
-  }, [currentPage]);
+    const handlePopState = () => {
+      const parsed = parseRoute(window.location.pathname, TOOLS_CATALOG);
+      setCurrentPage(parsed.page);
+      setSelectedProductSlug(parsed.productSlug);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    updateSeoHead(currentPage, activeRouteProduct);
+    trackEvent('page_view', {
+      page: currentPage,
+      productSlug: activeRouteProduct?.id || '',
+    });
+  }, [currentPage, activeRouteProduct]);
 
   const handleSelectService = (
     serviceId: ServiceTierId,
@@ -65,18 +109,30 @@ export default function App() {
 
   const navigateTo = (page: PageView) => {
     setOutillageScrollTarget(null);
+    setSelectedProductSlug(null);
     setCurrentPage(page);
+    syncHistoryPath(page, null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSelectProductSlug = (slug: string | null) => {
+    setSelectedProductSlug(slug);
+    setCurrentPage('outillage');
+    syncHistoryPath('outillage', slug);
   };
 
   const navigateToOutillageSection = (sectionId: string) => {
     setOutillageScrollTarget(sectionId);
+    setSelectedProductSlug(null);
     setCurrentPage('outillage');
+    syncHistoryPath('outillage', null);
   };
 
   const handleOpenGlobalCart = () => {
     setOutillageScrollTarget(null);
+    setSelectedProductSlug(null);
     setCurrentPage('outillage');
+    syncHistoryPath('outillage', null);
     setCartOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -157,6 +213,16 @@ export default function App() {
             setCartOpen={setCartOpen}
             initialScrollTarget={outillageScrollTarget}
             onClearScrollTarget={() => setOutillageScrollTarget(null)}
+            selectedProductSlug={selectedProductSlug}
+            onSelectProductSlug={handleSelectProductSlug}
+          />
+        )}
+
+        {isCityPage(currentPage) && (
+          <CityMechanicView
+            city={CITY_PAGES_BY_ID[currentPage]}
+            onNavigate={navigateTo}
+            onBookInCity={(cityLabel) => setSelectedCity(cityLabel)}
           />
         )}
 
