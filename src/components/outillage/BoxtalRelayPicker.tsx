@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, MapPin, Search, AlertCircle, RotateCcw } from 'lucide-react';
+import { Loader2, MapPin, Search, AlertCircle, ChevronDown } from 'lucide-react';
 import {
   BOXTAL_PARCEL_MAP_SCRIPT_URL,
   RELAY_NETWORK_CODE,
@@ -157,10 +157,13 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
   const [searchQuery, setSearchQuery] = useState(customerCity);
   const [hasEditedQuery, setHasEditedQuery] = useState(false);
   const [manualText, setManualText] = useState('');
-  const [mapInstanceKey, setMapInstanceKey] = useState(0);
 
   const boxtalInstanceRef = useRef<BoxtalParcelPointInstance | null>(null);
   const boxtalTokenRef = useRef<string>('');
+  const boxtalContainerRef = useRef<HTMLElement | null>(null);
+  const chosenRelayBannerRef = useRef<HTMLDivElement | null>(null);
+  const mapWrapperRef = useRef<HTMLDivElement | null>(null);
+
   const mapReadyRef = useRef(false);
   const isMountedRef = useRef(true);
   const markMapReadyRef = useRef<() => void>(() => {});
@@ -171,15 +174,27 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
   const manualHintTimerRef = useRef<number | null>(null);
   const attachedIframesRef = useRef<WeakSet<HTMLIFrameElement>>(new WeakSet());
 
+  const hasCompletedFirstSearchRef = useRef(false);
+  const hasDispatchedSearchRef = useRef(false);
+  const lastSearchKeyRef = useRef('');
+  const userClickedForCityRef = useRef(false);
+  const awaitingAutoSelectRef = useRef(false);
+  const searchInFlightRef = useRef(false);
+  const searchStartedAtRef = useRef(0);
+  const lastSearchResponseAtRef = useRef(0);
+  const searchCycleHasCallbackRef = useRef(false);
+
   const onSelectRef = useRef(onSelectRelayPoint);
   const onAutoFillCityRef = useRef(onAutoFillCustomerCity);
   const customerCityRef = useRef(customerCity);
   const searchQueryRef = useRef(searchQuery);
+  const selectedRelayPointRef = useRef(selectedRelayPoint);
 
   onSelectRef.current = onSelectRelayPoint;
   onAutoFillCityRef.current = onAutoFillCustomerCity;
   customerCityRef.current = customerCity;
   searchQueryRef.current = searchQuery;
+  selectedRelayPointRef.current = selectedRelayPoint;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -252,6 +267,34 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
       setSearchError('Saisissez un code postal ou une ville pour rechercher un Point Relais.');
       return;
     }
+
+    const queryKey = `${zipCode}|${city.toLowerCase()}`;
+    const isFirstSearch = !hasCompletedFirstSearchRef.current;
+    const isDifferentCity = hasCompletedFirstSearchRef.current && queryKey !== lastSearchKeyRef.current;
+
+    if (isFirstSearch) {
+      hasCompletedFirstSearchRef.current = true;
+      lastSearchKeyRef.current = queryKey;
+      if (selectedRelayPointRef.current) {
+        userClickedForCityRef.current = true;
+        awaitingAutoSelectRef.current = false;
+      } else {
+        userClickedForCityRef.current = false;
+        awaitingAutoSelectRef.current = true;
+      }
+    } else if (isDifferentCity) {
+      lastSearchKeyRef.current = queryKey;
+      userClickedForCityRef.current = false;
+      awaitingAutoSelectRef.current = true;
+    } else {
+      awaitingAutoSelectRef.current = !userClickedForCityRef.current && !selectedRelayPointRef.current;
+    }
+
+    hasDispatchedSearchRef.current = true;
+    searchInFlightRef.current = true;
+    searchStartedAtRef.current = Date.now();
+    searchCycleHasCallbackRef.current = false;
+
     setSearchError('');
     setIsSearching(true);
     instance.searchParcelPoints(
@@ -263,22 +306,45 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
       (rawPoint) => {
         setIsSearching(false);
         const parsed = extractRelayPointFromBoxtal(rawPoint);
-        if (parsed) {
-          onSelectRef.current(parsed);
-          if (!customerCityRef.current.trim()) {
-            const label = [parsed.zipCode, parsed.city].filter(Boolean).join(' ').trim();
-            if (label) {
-              onAutoFillCityRef.current?.(label);
-            }
+        if (!parsed) return;
+
+        const now = Date.now();
+        const withinResponseWindow =
+          (searchInFlightRef.current && now - searchStartedAtRef.current < 4000) ||
+          (lastSearchResponseAtRef.current > 0 && now - lastSearchResponseAtRef.current < 600);
+        const isAutoSelectCandidate = !searchCycleHasCallbackRef.current && withinResponseWindow;
+        searchCycleHasCallbackRef.current = true;
+
+        if (isAutoSelectCandidate) {
+          if (!awaitingAutoSelectRef.current) {
+            return;
           }
+          awaitingAutoSelectRef.current = false;
+        } else {
+          userClickedForCityRef.current = true;
+          awaitingAutoSelectRef.current = false;
+        }
+
+        onSelectRef.current(parsed);
+        if (!customerCityRef.current.trim()) {
+          const label = [parsed.zipCode, parsed.city].filter(Boolean).join(' ').trim();
+          if (label) {
+            onAutoFillCityRef.current?.(label);
+          }
+        }
+
+        if (!isAutoSelectCandidate && typeof window !== 'undefined' && window.innerWidth < 768) {
+          window.requestAnimationFrame(() => {
+            chosenRelayBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
         }
       }
     );
   };
 
-  // Mount Boxtal Parcel Point Map widget when in map mode & no relay point chosen yet
+  // Mount Boxtal Parcel Point Map widget once per #wam-parcel-map container in map mode
   useEffect(() => {
-    if (mode !== 'map' || !accessToken || selectedRelayPoint) {
+    if (mode !== 'map' || !accessToken) {
       return;
     }
 
@@ -321,7 +387,7 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
       if (pending) {
         pendingSearchRef.current = null;
         triggerBoxtalSearch(activeInstance, pending.raw);
-      } else if (searchQueryRef.current.trim().length >= 2) {
+      } else if (!hasDispatchedSearchRef.current && searchQueryRef.current.trim().length >= 2) {
         triggerBoxtalSearch(activeInstance, searchQueryRef.current);
       }
     };
@@ -374,6 +440,8 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
     const hasActiveInstanceForToken =
       Boolean(boxtalInstanceRef.current) &&
       boxtalTokenRef.current === accessToken &&
+      boxtalContainerRef.current === containerEl &&
+      containerEl.isConnected &&
       Boolean(existingIframe);
 
     if (hasActiveInstanceForToken) {
@@ -385,6 +453,8 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
     } else {
       mapReadyRef.current = false;
       iframeLoadedRef.current = false;
+      hasDispatchedSearchRef.current = false;
+      searchInFlightRef.current = false;
       setMapReady(false);
       setShowManualHint(false);
       containerEl.innerHTML = '';
@@ -408,6 +478,8 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
 
         if (typeof instance.onSearchParcelPointsResponse === 'function') {
           instance.onSearchParcelPointsResponse(() => {
+            searchInFlightRef.current = false;
+            lastSearchResponseAtRef.current = Date.now();
             if (isMountedRef.current) {
               setIsSearching(false);
             }
@@ -416,6 +488,7 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
 
         boxtalInstanceRef.current = instance;
         boxtalTokenRef.current = accessToken;
+        boxtalContainerRef.current = containerEl;
 
         const createdIframe = containerEl.querySelector('iframe');
         if (createdIframe) {
@@ -440,8 +513,19 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
         window.clearTimeout(pendingSearchTimerRef.current);
         pendingSearchTimerRef.current = null;
       }
+      queueMicrotask(() => {
+        if (!containerEl.isConnected && boxtalContainerRef.current === containerEl) {
+          boxtalInstanceRef.current = null;
+          boxtalTokenRef.current = '';
+          boxtalContainerRef.current = null;
+          mapReadyRef.current = false;
+          iframeLoadedRef.current = false;
+          hasDispatchedSearchRef.current = false;
+          hasCompletedFirstSearchRef.current = false;
+        }
+      });
     };
-  }, [mode, accessToken, selectedRelayPoint, mapInstanceKey]);
+  }, [mode, accessToken]);
 
   const handleSearchClick = () => {
     const trimmed = searchQuery.trim();
@@ -480,15 +564,8 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
     }, 3000);
   };
 
-  const handleChangeRelay = () => {
-    boxtalInstanceRef.current = null;
-    boxtalTokenRef.current = '';
-    mapReadyRef.current = false;
-    iframeLoadedRef.current = false;
-    setMapReady(false);
-    setShowManualHint(false);
-    onSelectRelayPoint(null);
-    setMapInstanceKey((prev) => prev + 1);
+  const handleFocusMap = () => {
+    mapWrapperRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
   if (mode === 'loading') {
@@ -543,124 +620,132 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
     );
   }
 
-  if (selectedRelayPoint) {
-    const locationLine = [
-      selectedRelayPoint.address,
-      [selectedRelayPoint.zipCode, selectedRelayPoint.city].filter(Boolean).join(' '),
-    ]
-      .filter(Boolean)
-      .join(' · ');
-
-    return (
-      <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/45 space-y-2">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <span className="text-xs font-bold text-emerald-300 block leading-snug">
-              📍 Point Relais choisi : {selectedRelayPoint.name || selectedRelayPoint.code}
-            </span>
-            <p className="text-[11px] text-neutral-200 leading-relaxed break-words">
-              {selectedRelayPoint.code && (
-                <span className="inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-700 text-amber-300 mr-1.5">
-                  {selectedRelayPoint.code}
-                </span>
-              )}
-              {locationLine}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleChangeRelay}
-            className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[11px] font-bold text-amber-300 inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Changer</span>
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const chosenLocationLine = selectedRelayPoint
+    ? [
+        selectedRelayPoint.address,
+        [selectedRelayPoint.zipCode, selectedRelayPoint.city].filter(Boolean).join(' '),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
 
   return (
-    <div className="p-3.5 rounded-2xl bg-neutral-900 border border-amber-400/35 space-y-3 overflow-x-hidden">
-      <div className="space-y-1">
-        <span className="text-xs font-bold text-white flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span>
-            Choisissez votre Point Relais Mondial Relay <span className="text-amber-400">*</span>
-          </span>
-        </span>
-        <p className="text-[11px] text-neutral-400 leading-snug">
-          Recherchez votre code postal ou votre ville puis sélectionnez un relais sur la carte.
-        </p>
-      </div>
-
-      {/* Search bar (Postal code + city) */}
-      <div className="flex flex-col sm:flex-row gap-2">
-        <input
-          type="text"
-          aria-label="Code postal et ville pour rechercher un Point Relais"
-          placeholder="Code postal + ville (ex : 59100 Roubaix)"
-          value={searchQuery}
-          onChange={(e) => {
-            setHasEditedQuery(true);
-            setSearchQuery(e.target.value);
-            if (searchError) setSearchError('');
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              handleSearchClick();
-            }
-          }}
-          className="flex-1 min-w-0 bg-neutral-950 border border-neutral-700 rounded-xl px-3 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400"
-        />
-        <button
-          type="button"
-          onClick={handleSearchClick}
-          disabled={isSearching}
-          className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-neutral-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
-        >
-          {isSearching ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : (
-            <Search className="w-3.5 h-3.5" />
-          )}
-          <span>Rechercher les Points Relais</span>
-        </button>
-      </div>
-
-      {searchError && (
-        <p className="text-[11px] text-red-300 flex items-center gap-1.5">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-          <span>{searchError}</span>
-        </p>
-      )}
-
-      {/* Map container: full width, 460px mobile / 420px desktop, rounded corners, no horizontal overflow */}
-      <div className="relative w-full overflow-hidden rounded-xl border border-neutral-700 bg-neutral-950">
-        {!mapReady && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-neutral-950/90 text-xs text-neutral-300 pointer-events-none">
-            <Loader2 className="w-5 h-5 text-amber-400 animate-spin" />
-            <span>Initialisation de la carte…</span>
-          </div>
-        )}
+    <div className="space-y-3 overflow-x-hidden">
+      {selectedRelayPoint && (
         <div
-          id="wam-parcel-map"
-          className="w-full h-[460px] md:h-[420px] rounded-xl overflow-hidden"
-        />
-      </div>
-
-      {showManualHint && (
-        <div className="text-center pt-0.5">
-          <button
-            type="button"
-            onClick={() => setMode('fallback')}
-            className="text-[11px] text-neutral-400 hover:text-amber-300 underline transition-colors cursor-pointer"
-          >
-            La carte ne s&apos;affiche pas ? Saisir mon Point Relais à la main
-          </button>
+          ref={chosenRelayBannerRef}
+          className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/45 space-y-2"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <span className="text-xs font-bold text-emerald-300 block leading-snug">
+                📍 Point Relais choisi : {selectedRelayPoint.name || selectedRelayPoint.code}
+              </span>
+              <p className="text-[11px] text-neutral-200 leading-relaxed break-words">
+                {selectedRelayPoint.code && (
+                  <span className="inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-700 text-amber-300 mr-1.5">
+                    {selectedRelayPoint.code}
+                  </span>
+                )}
+                {chosenLocationLine}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleFocusMap}
+              className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[11px] font-bold text-amber-300 inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+            >
+              <ChevronDown className="w-3 h-3" />
+              <span>Choisir un autre relais</span>
+            </button>
+          </div>
         </div>
       )}
+
+      <div className="p-3.5 rounded-2xl bg-neutral-900 border border-amber-400/35 space-y-3 overflow-x-hidden">
+        <div className="space-y-1">
+          <span className="text-xs font-bold text-white flex items-center gap-1.5">
+            <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span>
+              Choisissez votre Point Relais Mondial Relay <span className="text-amber-400">*</span>
+            </span>
+          </span>
+          <p className="text-[11px] text-neutral-400 leading-snug">
+            Recherchez votre code postal ou votre ville puis sélectionnez un relais sur la carte.
+          </p>
+        </div>
+
+        {/* Search bar (Postal code + city) */}
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            aria-label="Code postal et ville pour rechercher un Point Relais"
+            placeholder="Code postal + ville (ex : 59100 Roubaix)"
+            value={searchQuery}
+            onChange={(e) => {
+              setHasEditedQuery(true);
+              setSearchQuery(e.target.value);
+              if (searchError) setSearchError('');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSearchClick();
+              }
+            }}
+            className="flex-1 min-w-0 bg-neutral-950 border border-neutral-700 rounded-xl px-3 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400"
+          />
+          <button
+            type="button"
+            onClick={handleSearchClick}
+            disabled={isSearching}
+            className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-neutral-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
+          >
+            {isSearching ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Search className="w-3.5 h-3.5" />
+            )}
+            <span>Rechercher les Points Relais</span>
+          </button>
+        </div>
+
+        {searchError && (
+          <p className="text-[11px] text-red-300 flex items-center gap-1.5">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>{searchError}</span>
+          </p>
+        )}
+
+        {/* Map container: full width, 460px mobile / 420px desktop, rounded corners, no horizontal overflow */}
+        <div
+          ref={mapWrapperRef}
+          className="relative w-full overflow-hidden rounded-xl border border-neutral-700 bg-neutral-950"
+        >
+          {!mapReady && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-neutral-950/90 text-xs text-neutral-300 pointer-events-none">
+              <Loader2 className="w-5 h-5 text-amber-400 animate-spin" />
+              <span>Initialisation de la carte…</span>
+            </div>
+          )}
+          <div
+            id="wam-parcel-map"
+            className="w-full h-[460px] md:h-[420px] rounded-xl overflow-hidden"
+          />
+        </div>
+
+        {showManualHint && (
+          <div className="text-center pt-0.5">
+            <button
+              type="button"
+              onClick={() => setMode('fallback')}
+              className="text-[11px] text-neutral-400 hover:text-amber-300 underline transition-colors cursor-pointer"
+            >
+              La carte ne s&apos;affiche pas ? Saisir mon Point Relais à la main
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
