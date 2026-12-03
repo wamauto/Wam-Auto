@@ -16,10 +16,30 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.set('trust proxy', 1);
+
+// Redirect www.* to https://wamauto.com with 301 (before static/routes, keeping /api/health intact)
+app.use((req, res, next) => {
+  if (req.path === '/api/health') return next();
+  const host = String(req.headers.host || '').toLowerCase();
+  if (host.startsWith('www.')) {
+    return res.redirect(301, `https://wamauto.com${req.originalUrl}`);
+  }
+  return next();
+});
+
 app.use(express.json({ limit: '64kb' }));
 
-const GTA_PROMO_THRESHOLD_EUR = 500;
-const GTA_PROMO_PACK_ID = 'pack-night-garage-wam';
+const GTA_PROMO_PACK_IDS = new Set([
+  'pack-night-garage-essentiel-wam',
+  'pack-night-garage-wam',
+  'pack-night-garage-ultime-wam',
+]);
+const isGtaPromoPackId = (id) => {
+  for (const packId of GTA_PROMO_PACK_IDS) {
+    if (id === packId || id.startsWith(`${packId}__`)) return true;
+  }
+  return false;
+};
 const ALLOWED_GTA_CONSOLES = new Set(['PS5', 'Xbox Series']);
 const SITE_ORIGIN = 'https://wamauto.com';
 
@@ -203,12 +223,10 @@ app.post('/api/create-checkout-session', async (req, res) => {
       resolvedCart.reduce((sum, item) => sum + item.product.price * item.quantity, 0) * 100
     ) / 100;
 
-  const hasNightGaragePack = resolvedCart.some(
-    (item) =>
-      item.product.id === GTA_PROMO_PACK_ID ||
-      item.product.id.startsWith(`${GTA_PROMO_PACK_ID}__`)
+  const hasNightGaragePack = resolvedCart.some((item) =>
+    isGtaPromoPackId(item.product.id)
   );
-  const gtaUnlocked = subtotal >= GTA_PROMO_THRESHOLD_EUR || hasNightGaragePack;
+  const gtaUnlocked = hasNightGaragePack;
 
   let chosenConsole = '';
   if (gtaUnlocked) {

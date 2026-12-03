@@ -2,13 +2,20 @@ import React, { useState } from 'react';
 import { Package } from 'lucide-react';
 import { ToolProduct } from '../../types';
 import { getPackComponentItems, PackComponentVisualItem } from '../../data/toolsData';
-import { GTA_PROMO_PACK_ID } from '../../data/gtaPromo';
+import { isGtaPromoPackId } from '../../data/gtaPromo';
 
 interface PackVisualProps {
   pack: ToolProduct;
   compact?: boolean;
   className?: string;
 }
+
+const getNightGarageTier = (packId: string): 'ESSENTIEL' | 'PRO' | 'ULTIME' | null => {
+  if (packId === 'pack-night-garage-essentiel-wam') return 'ESSENTIEL';
+  if (packId === 'pack-night-garage-wam') return 'PRO';
+  if (packId === 'pack-night-garage-ultime-wam') return 'ULTIME';
+  return isGtaPromoPackId(packId) ? 'PRO' : null;
+};
 
 const PlusBadge: React.FC<{ className?: string }> = ({ className = '' }) => (
   <span
@@ -65,6 +72,9 @@ export const PackVisual: React.FC<PackVisualProps> = ({
 }) => {
   const items = getPackComponentItems(pack);
   const count = items.length;
+  const isNightGarage = isGtaPromoPackId(pack.id);
+  const nightGarageTier = getNightGarageTier(pack.id);
+
   const savings =
     pack.originalPrice && pack.originalPrice > pack.price
       ? Math.round((pack.originalPrice - pack.price) * 100) / 100
@@ -82,10 +92,20 @@ export const PackVisual: React.FC<PackVisualProps> = ({
     const miniItems = items.slice(0, 4);
     return (
       <div
-        className={`aspect-square w-full rounded-md p-[2px] bg-gradient-to-br from-[#C8102E] via-emerald-600/70 to-[#15803d] overflow-hidden ${className}`}
+        className={`aspect-square w-full rounded-md p-[2px] overflow-hidden ${
+          isNightGarage
+            ? 'bg-gradient-to-br from-[#ff2fb3] via-[#7c3aed] to-[#22e4ff]'
+            : 'bg-gradient-to-br from-[#C8102E] via-emerald-600/70 to-[#15803d]'
+        } ${className}`}
       >
         <div className="w-full h-full bg-white rounded-[4px] flex flex-col overflow-hidden">
-          <div className="bg-[#C8102E] h-1.5 w-full shrink-0" />
+          <div
+            className={`h-1.5 w-full shrink-0 ${
+              isNightGarage
+                ? 'bg-gradient-to-r from-[#5b21b6] via-[#ff2fb3] to-[#4c1d95]'
+                : 'bg-[#C8102E]'
+            }`}
+          />
           <div
             className={`flex-1 min-h-0 p-0.5 grid gap-0.5 bg-white ${
               miniItems.length <= 1
@@ -112,22 +132,32 @@ export const PackVisual: React.FC<PackVisualProps> = ({
   const displayedFour = items.slice(0, 4);
   const extraCount = items.length > 4 ? items.length - 4 : 0;
 
-  const isNightGarage = pack.id === GTA_PROMO_PACK_ID;
-
   return (
     <div
-      className={`aspect-square w-full rounded-2xl p-[3px] bg-gradient-to-br from-[#C8102E] via-emerald-600/65 to-[#15803d] shadow-md overflow-hidden select-none ${className}`}
+      className={`aspect-square w-full rounded-2xl p-[3px] shadow-md overflow-hidden select-none ${
+        isNightGarage
+          ? 'bg-gradient-to-br from-[#ff2fb3] via-[#7c3aed] to-[#22e4ff]'
+          : 'bg-gradient-to-br from-[#C8102E] via-emerald-600/65 to-[#15803d]'
+      } ${className}`}
     >
       <div className="w-full h-full bg-white rounded-[13px] flex flex-col justify-between overflow-hidden">
         {/* Top Banner */}
         <div
-          className={`text-white font-display font-extrabold text-[10px] sm:text-xs uppercase tracking-[0.14em] text-center py-1 sm:py-1.5 px-2 shrink-0 ${
+          className={`text-white font-display font-extrabold text-[10px] sm:text-[11px] uppercase tracking-[0.1em] py-1 sm:py-1.5 px-2.5 shrink-0 flex items-center justify-center gap-1.5 ${
             isNightGarage
-              ? 'bg-gradient-to-r from-[#5b21b6] via-[#7c3aed] to-[#4c1d95]'
+              ? 'bg-gradient-to-r from-[#2d0b55] via-[#6d28d9] to-[#a21caf]'
               : 'bg-[#C8102E]'
           }`}
         >
-          {isNightGarage ? 'PACK NIGHT GARAGE' : 'PACK NOËL'}
+          {isNightGarage ? (
+            <>
+              <span className="truncate">NIGHT GARAGE · {nightGarageTier}</span>
+              <span aria-hidden="true" className="text-pink-200/70">·</span>
+              <span className="text-[#22e4ff] whitespace-nowrap shrink-0">🎮 GTA 6</span>
+            </>
+          ) : (
+            <span>PACK NOËL</span>
+          )}
         </div>
 
         {/* Center Product Photos Grid */}

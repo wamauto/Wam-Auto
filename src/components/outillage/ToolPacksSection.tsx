@@ -15,7 +15,7 @@ import {
 import { FestiveCornerOrnament, FestiveGarlandBar } from '../FestiveDecor';
 import { PackVisual } from './PackVisual';
 import { pageToPath } from '../../utils/seoManager';
-import { GTA_PROMO_PACK_ID, GTA_PROMO_THRESHOLD_EUR } from '../../data/gtaPromo';
+import { isGtaPromoPackId } from '../../data/gtaPromo';
 
 interface ToolPacksSectionProps {
   packs: ToolProduct[];
@@ -92,8 +92,7 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                 ? [pack.image]
                 : [];
           const showImage = pack.image && !failedImages[pack.id];
-          const isNightGaragePack = pack.id === GTA_PROMO_PACK_ID;
-          const qualifiesGta6 = isNightGaragePack || pack.price >= GTA_PROMO_THRESHOLD_EUR;
+          const isNightGaragePack = isGtaPromoPackId(pack.id);
 
           return (
             <div
@@ -120,15 +119,11 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                       : 'bg-[#121318]'
                   }`}
                 >
-                  {isNightGaragePack ? (
+                  {isNightGaragePack && (
                     <span className="absolute top-3 left-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#ff2fb3] to-[#2d0b55] border border-[#22e4ff]/70 text-white font-extrabold text-[11px] tracking-wide shadow-[0_0_16px_rgba(255,47,179,0.55)]">
                       🎮 GTA 6 OFFERT
                     </span>
-                  ) : qualifiesGta6 ? (
-                    <span className="absolute top-3 left-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1a0633]/95 border border-[#ff2fb3]/70 text-[#ff9ce0] font-bold text-[10px] tracking-wide shadow-[0_0_12px_rgba(255,47,179,0.35)]">
-                      🎮 GTA 6 offert avec ce produit
-                    </span>
-                  ) : null}
+                  )}
 
                   <div className="flex-1 flex items-center justify-center min-h-[220px] sm:min-h-[260px]">
                     {pack.isPack ? (
@@ -230,11 +225,6 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                       </li>
                     ))}
                   </ul>
-                  {qualifiesGta6 && !isNightGaragePack && (
-                    <p className="text-[11px] font-bold text-[#ff9ce0] bg-[#1a0633]/80 border border-[#ff2fb3]/45 rounded-lg px-2.5 py-1.5 inline-flex items-center gap-1.5">
-                      <span>🎮 GTA 6 offert avec ce produit (PS5 ou Xbox Series au choix)</span>
-                    </p>
-                  )}
                 </div>
 
                 {/* Pricing, Shipping & CTAs */}

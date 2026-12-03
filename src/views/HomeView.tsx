@@ -37,8 +37,8 @@ interface HomeViewProps {
   onNavigate: (page: PageView) => void;
   onSelectService: (serviceId: ServiceTierId, motorType?: 'thermique' | 'hybride' | 'electrique', city?: string) => void;
   onOpenChristmasOffers?: () => void;
-  onSelectGtaPack?: () => void;
-  onViewToolsOver500?: () => void;
+  onSelectGtaPack?: (packId: string) => void;
+  onViewPacksContent?: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -46,7 +46,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onSelectService,
   onOpenChristmasOffers,
   onSelectGtaPack,
-  onViewToolsOver500,
+  onViewPacksContent,
 }) => {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
@@ -209,17 +209,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
       <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <GtaPromoBanner
           location="home"
-          onSelectPack={() => {
+          onSelectPack={(packId) => {
             if (onSelectGtaPack) {
-              onSelectGtaPack();
+              onSelectGtaPack(packId);
             } else {
               onNavigate('outillage');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }
           }}
-          onViewToolsOver500={() => {
-            if (onViewToolsOver500) {
-              onViewToolsOver500();
+          onViewPacksContent={() => {
+            if (onViewPacksContent) {
+              onViewPacksContent();
             } else {
               onNavigate('outillage');
               window.scrollTo({ top: 0, behavior: 'smooth' });

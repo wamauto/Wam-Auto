@@ -60,9 +60,8 @@ import { GtaPromoBanner } from '../components/GtaPromoBanner';
 import {
   GTA_CONSOLES,
   GTA_PROMO_LEGAL_NOTICE,
-  GTA_PROMO_PACK_ID,
-  GTA_PROMO_THRESHOLD_EUR,
   GtaConsoleChoice,
+  isGtaPromoPackId,
 } from '../data/gtaPromo';
 import { pageToPath } from '../utils/seoManager';
 
@@ -458,14 +457,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
   const totalItemsInCart = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartSubtotal = cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
-  const hasNightGaragePack = cart.some((item) => item.product.id === GTA_PROMO_PACK_ID);
-  const gtaUnlocked = cartSubtotal >= GTA_PROMO_THRESHOLD_EUR || hasNightGaragePack;
-  const remainingForGta6 = Math.max(
-    0,
-    Math.round((GTA_PROMO_THRESHOLD_EUR - cartSubtotal) * 100) / 100
-  );
-  const showGtaProgressBanner =
-    cartSubtotal >= CHRISTMAS_DISCOUNT_THRESHOLD && !gtaUnlocked;
+  const hasNightGaragePack = cart.some((item) => isGtaPromoPackId(item.product.id));
+  const gtaUnlocked = hasNightGaragePack;
   const christmasDiscount =
     !gtaUnlocked && cartSubtotal >= CHRISTMAS_DISCOUNT_THRESHOLD
       ? Math.round(cartSubtotal * 0.05 * 100) / 100
@@ -1018,7 +1011,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
           ? PALLET_SHIPPING_NOTE
           : routeProduct.shippingNote;
         const modulesList = activeVariant?.moduleDetails ?? routeProduct.moduleDetails;
-        const isNightGarageRoute = routeProduct.id === GTA_PROMO_PACK_ID;
+        const isNightGarageRoute = isGtaPromoPackId(routeProduct.id);
 
         return (
           <article
@@ -1145,6 +1138,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       <img
                         src={currentImg}
                         alt={`${routeProduct.name} - ${routeProduct.brand} Réf. ${displayedSku}`}
+                        loading="eager"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setFailedImages((prev) => ({ ...prev, [routeProduct.id]: true }))
@@ -1294,19 +1289,6 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         : routeProduct.stockLabel || (routeProduct.inStock ? 'En stock' : 'Sur commande')}
                     </span>
                   </div>
-
-                  {!isNightGarageRoute &&
-                    (displayedPrice >= GTA_PROMO_THRESHOLD_EUR ||
-                      routeProduct.id === GTA_PROMO_PACK_ID) && (
-                    <div className="p-3 rounded-xl bg-gradient-to-r from-[#1a0633] via-[#2d0b55]/90 to-[#120424] border border-[#ff2fb3]/60 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-white">
-                        🎮 GTA 6 offert avec ce produit
-                      </span>
-                      <span className="text-[11px] font-semibold text-[#22e4ff]">
-                        PS5 ou Xbox Series au choix · Non cumulable avec -5 %
-                      </span>
-                    </div>
-                  )}
 
                   {routeProduct.variants && routeProduct.versionOptions && (
                     <div className="p-4 rounded-2xl bg-neutral-900/80 border border-amber-400/30 space-y-4">
@@ -1949,18 +1931,16 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       <GtaPromoBanner
         id="gta6-offert"
         location="outillage"
-        onSelectPack={() => {
-          const nightPack = TOOLS_CATALOG.find((p) => p.id === GTA_PROMO_PACK_ID);
+        onSelectPack={(packId) => {
+          const nightPack = TOOLS_CATALOG.find((p) => p.id === packId);
           if (nightPack) {
             openProductModal(nightPack, 0);
           } else {
             scrollToSection('packs-lots');
           }
         }}
-        onViewToolsOver500={() => {
-          resetAllFilters();
-          setSortBy('price-desc');
-          scrollToSection('catalogue-produits');
+        onViewPacksContent={() => {
+          scrollToSection('packs-lots');
         }}
       />
 
@@ -2477,8 +2457,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 {filteredProducts.slice(0, visibleCount).map((product) => {
                 const isAdded = justAddedId === product.id;
                 const showImage = product.image && !failedImages[product.id];
-                const isNightGarageCard = product.id === GTA_PROMO_PACK_ID;
-                const qualifiesGta6 = isNightGarageCard || product.price >= GTA_PROMO_THRESHOLD_EUR;
+                const isNightGarageCard = isGtaPromoPackId(product.id);
 
                 return (
                   <article
@@ -2608,10 +2587,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             </span>
                           </div>
 
-                          {qualifiesGta6 && (
+                          {isNightGarageCard && (
                             <div className="pt-1">
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1a0633] border border-[#ff2fb3]/60 text-[#ff9ce0] text-[10px] font-bold tracking-wide">
-                                🎮 GTA 6 offert avec ce produit
+                                🎮 GTA 6 offert avec ce pack
                               </span>
                             </div>
                           )}
@@ -2763,7 +2742,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       {/* PRODUCT DETAIL MODAL (PDP)                                */}
       {/* ========================================================= */}
       {activeProduct && (() => {
-        const isNightGarageModal = activeProduct.id === GTA_PROMO_PACK_ID;
+        const isNightGarageModal = isGtaPromoPackId(activeProduct.id);
         return (
         <div
           className={`fixed inset-0 z-50 backdrop-blur-sm flex items-center justify-center p-4 ${
@@ -2852,7 +2831,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           <img
                             src={currentImg}
                             alt={`${activeProduct.name} - ${activeProduct.brand} Réf. ${displayedSku}`}
-                            loading="lazy"
+                            loading="eager"
                             decoding="async"
                             referrerPolicy="no-referrer"
                             onError={() =>
@@ -3013,19 +2992,6 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             : activeProduct.stockLabel || 'En stock'}
                         </span>
                       </div>
-
-                      {!isNightGarageModal &&
-                        (displayedPrice >= GTA_PROMO_THRESHOLD_EUR ||
-                          activeProduct.id === GTA_PROMO_PACK_ID) && (
-                        <div className="p-3 rounded-xl bg-gradient-to-r from-[#1a0633] via-[#2d0b55]/90 to-[#120424] border border-[#ff2fb3]/60 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-extrabold text-white">
-                            🎮 GTA 6 offert avec ce produit
-                          </span>
-                          <span className="text-[11px] font-semibold text-[#22e4ff]">
-                            PS5 ou Xbox Series au choix · Non cumulable avec -5 %
-                          </span>
-                        </div>
-                      )}
 
                       {/* Interactive Configurator (if product has variants) */}
                       {activeProduct.variants && activeProduct.versionOptions && (
@@ -3635,7 +3601,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         </p>
                       ) : qualifiesFreeRelay ? (
                         <p className="text-emerald-300 font-semibold leading-snug">
-                          Livraison Point Relais Mondial Relay OFFERTE débloquée (≥ 150 €*) !
+                          Livraison Point Relais Mondial Relay offerte débloquée (dès 150 €*) !
                         </p>
                       ) : (
                         <p className="text-neutral-200 leading-snug">
@@ -3757,35 +3723,6 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       </button>
                     </div>
                   </div>
-
-                  {/* GTA 6 Progress Bar when subtotal is between 300 € and 499.99 € */}
-                  {showGtaProgressBanner && (
-                    <div className="p-3.5 rounded-2xl border border-[#ff2fb3]/55 bg-gradient-to-br from-[#1a0633] via-[#2d0b55]/90 to-[#120424] space-y-2">
-                      <div className="flex items-start justify-between gap-2 text-xs">
-                        <p className="text-purple-100 leading-snug font-medium">
-                          🎮 Plus que{' '}
-                          <strong className="text-[#22e4ff] tabular-nums">
-                            {formatEuro(remainingForGta6)}
-                          </strong>{' '}
-                          pour débloquer <strong className="text-[#ff6ec7]">GTA 6 offert</strong>
-                        </p>
-                        <span className="font-mono text-[10px] text-[#ff9ce0] shrink-0 tabular-nums">
-                          {Math.min(99, Math.round((cartSubtotal / GTA_PROMO_THRESHOLD_EUR) * 100))} %
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full rounded-full bg-black/50 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#ff2fb3] to-[#22e4ff] transition-all duration-300"
-                          style={{
-                            width: `${Math.min(100, Math.round((cartSubtotal / GTA_PROMO_THRESHOLD_EUR) * 100))}%`,
-                          }}
-                        />
-                      </div>
-                      <p className="text-[11px] text-purple-200/80 leading-snug">
-                        Remise Noël -5 % active actuellement. Dès {GTA_PROMO_THRESHOLD_EUR} €, GTA 6 offert (PS5 ou Xbox) remplace la remise -5 %.
-                      </p>
-                    </div>
-                  )}
 
                   {/* Subtotal + Discount + Shipping + Total */}
                   <div className="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-2">

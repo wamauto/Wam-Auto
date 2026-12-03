@@ -25,7 +25,6 @@ import { COMPANY_INFO } from './data/servicesData';
 import { PDF_NOEL_PACKS } from './data/pdfPacksData';
 import { TOOLS_CATALOG } from './data/toolsData';
 import { CITY_PAGES_BY_ID } from './data/cityPagesData';
-import { GTA_PROMO_PACK_ID, GTA_PROMO_THRESHOLD_EUR } from './data/gtaPromo';
 import { trackEvent } from './utils/analytics';
 import {
   isCityPage,
@@ -189,7 +188,7 @@ export default function App() {
             }}
             className="gta-top-badge-pulse inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-gradient-to-r from-[#ff2fb3] to-[#4c1d95] border border-[#ff6ec7]/80 hover:brightness-110 text-white font-extrabold text-[11px] transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>🎮 GTA 6 OFFERT dès {GTA_PROMO_THRESHOLD_EUR} €</span>
+            <span>🎮 GTA 6 OFFERT avec les Packs Night Garage</span>
           </button>
           <span aria-hidden="true" className="text-neutral-600 hidden sm:inline">·</span>
           <span className="inline-flex items-center gap-1.5 font-bold text-amber-300">
@@ -199,7 +198,7 @@ export default function App() {
           </span>
           <span aria-hidden="true" className="text-neutral-600 hidden sm:inline">·</span>
           <span className="text-emerald-400 font-bold">
-            Point Relais OFFERTE dès 150 €* d’achat
+            Livraison Point Relais offerte dès 150 €* d’achat
           </span>
           <span aria-hidden="true" className="text-neutral-600 hidden md:inline">·</span>
           <span className="text-neutral-300 hidden md:inline">
@@ -232,13 +231,12 @@ export default function App() {
             onNavigate={navigateTo}
             onSelectService={handleSelectService}
             onOpenChristmasOffers={() => navigateToOutillageSection('offres-noel')}
-            onSelectGtaPack={() => {
-              handleSelectProductSlug(GTA_PROMO_PACK_ID);
+            onSelectGtaPack={(packId: string) => {
+              handleSelectProductSlug(packId);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            onViewToolsOver500={() => {
-              setOutillageSortTarget('price-desc');
-              navigateToOutillageSection('catalogue-produits');
+            onViewPacksContent={() => {
+              navigateToOutillageSection('packs-lots');
             }}
           />
         )}

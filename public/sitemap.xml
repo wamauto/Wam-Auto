@@ -199,8 +199,20 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://wamauto.com/outillage/pack-night-garage-essentiel-wam</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://wamauto.com/outillage/pack-night-garage-wam</loc>
     <lastmod>2026-12-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://wamauto.com/outillage/pack-night-garage-ultime-wam</loc>
+    <lastmod>2026-12-03</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
