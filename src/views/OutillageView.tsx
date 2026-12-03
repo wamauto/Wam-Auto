@@ -205,8 +205,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     };
   }, []);
 
-  // Image error fallback tracking
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  // Fallback placeholder on broken product images (single swap, no retry loop)
+  const handleProductImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    if (img.dataset.fallbackApplied === '1') return;
+    img.dataset.fallbackApplied = '1';
+    img.src = '/img/placeholder.svg';
+  };
 
   // Product Detail Modal & Cart Drawer State (uses shared state from App when provided)
   const [activeProduct, setActiveProduct] = useState<ToolProduct | null>(null);
@@ -1117,7 +1122,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                   isNightGarageRoute
                     ? 'bg-[#2d0b55]/45 border-b lg:border-b-0 lg:border-r border-[#ff2fb3]/30'
                     : showingPackVisual ||
-                        (currentImg && !failedImages[routeProduct.id] && routeProduct.imageFit === 'contain')
+                        (currentImg && routeProduct.imageFit === 'contain')
                       ? 'bg-white'
                       : 'bg-[#121318]'
                 }`}
@@ -1127,7 +1132,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     <div className="w-full max-w-[360px] mx-auto">
                       <PackVisual pack={routeProduct} />
                     </div>
-                  ) : currentImg && !failedImages[routeProduct.id] ? (
+                  ) : currentImg ? (
                     <div
                       className={
                         isNightGarageRoute
@@ -1141,9 +1146,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         loading="eager"
                         decoding="async"
                         referrerPolicy="no-referrer"
-                        onError={() =>
-                          setFailedImages((prev) => ({ ...prev, [routeProduct.id]: true }))
-                        }
+                        onError={handleProductImageError}
                         className={`w-full h-full max-h-[380px] object-center ${
                           routeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover rounded-xl'
                         }`}
@@ -1197,7 +1200,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           <img
                             src={imgUrl}
                             alt={`${routeProduct.name} - ${routeProduct.brand} Réf. ${displayedSku} vue ${idx + 1}`}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
+                            onError={handleProductImageError}
                             className="w-full h-full object-contain"
                           />
                         </button>
@@ -1778,7 +1784,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     <>
                       <div className="divide-y divide-neutral-900 max-h-80 overflow-y-auto">
                         {globalSearchResults.slice(0, 6).map((item) => {
-                          const hasImg = item.image && !failedImages[item.id];
+                          const hasImg = Boolean(item.image);
                           return (
                             <button
                               key={item.id}
@@ -1806,9 +1812,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                       loading="lazy"
                                       decoding="async"
                                       referrerPolicy="no-referrer"
-                                      onError={() =>
-                                        setFailedImages((prev) => ({ ...prev, [item.id]: true }))
-                                      }
+                                      onError={handleProductImageError}
                                       className="w-full h-full object-contain p-1"
                                     />
                                   ) : (
@@ -2149,8 +2153,6 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       <ToolPacksSection
         packs={NOEL_PACKS_CATALOG}
         justAddedId={justAddedId}
-        failedImages={failedImages}
-        onImageError={(id) => setFailedImages((prev) => ({ ...prev, [id]: true }))}
         onViewProduct={(product, imageIdx = 0) => {
           setActiveProduct(product);
           setActiveModalImageIdx(imageIdx);
@@ -2456,7 +2458,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                 {filteredProducts.slice(0, visibleCount).map((product) => {
                 const isAdded = justAddedId === product.id;
-                const showImage = product.image && !failedImages[product.id];
+                const showImage = Boolean(product.image);
                 const isNightGarageCard = isGtaPromoPackId(product.id);
 
                 return (
@@ -2492,9 +2494,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           loading="lazy"
                           decoding="async"
                           referrerPolicy="no-referrer"
-                          onError={() =>
-                            setFailedImages((prev) => ({ ...prev, [product.id]: true }))
-                          }
+                          onError={handleProductImageError}
                           className={`w-full h-full object-center group-hover:scale-103 transition-transform duration-300 ${
                             product.imageFit === 'contain' ? 'object-contain' : 'object-cover'
                           }`}
@@ -2810,7 +2810,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       isNightGarageModal
                         ? 'bg-[#2d0b55]/45 p-4 sm:p-5 border-b md:border-b-0 md:border-r border-[#ff2fb3]/30'
                         : showingPackVisual ||
-                            (currentImg && !failedImages[activeProduct.id] && activeProduct.imageFit === 'contain')
+                            (currentImg && activeProduct.imageFit === 'contain')
                           ? 'bg-white p-4 sm:p-5'
                           : 'bg-[#121318]'
                     }`}
@@ -2820,7 +2820,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         <div className="w-full max-w-[330px] sm:max-w-[360px] mx-auto">
                           <PackVisual pack={activeProduct} />
                         </div>
-                      ) : currentImg && !failedImages[activeProduct.id] ? (
+                      ) : currentImg ? (
                         <div
                           className={
                             isNightGarageModal
@@ -2834,9 +2834,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             loading="eager"
                             decoding="async"
                             referrerPolicy="no-referrer"
-                            onError={() =>
-                              setFailedImages((prev) => ({ ...prev, [activeProduct.id]: true }))
-                            }
+                            onError={handleProductImageError}
                             className={`w-full h-full max-h-[340px] object-center ${
                               activeProduct.imageFit === 'contain' ? 'object-contain' : 'object-cover'
                             }`}
@@ -2890,7 +2888,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               <img
                                 src={imgUrl}
                                 alt={`${activeProduct.name} - ${activeProduct.brand} Réf. ${displayedSku} vue ${idx + 1}`}
+                                loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
+                                onError={handleProductImageError}
                                 className="w-full h-full object-contain"
                               />
                             </button>

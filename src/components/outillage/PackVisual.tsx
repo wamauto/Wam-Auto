@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Package } from 'lucide-react';
 import { ToolProduct } from '../../types';
 import { getPackComponentItems, PackComponentVisualItem } from '../../data/toolsData';
@@ -26,14 +26,19 @@ const PlusBadge: React.FC<{ className?: string }> = ({ className = '' }) => (
   </span>
 );
 
+const handleTileImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+  const img = e.currentTarget;
+  if (img.dataset.fallbackApplied === '1') return;
+  img.dataset.fallbackApplied = '1';
+  img.src = '/img/placeholder.svg';
+};
+
 const TilePhoto: React.FC<{
   item: PackComponentVisualItem;
   packBrand: string;
   compact?: boolean;
   extraCount?: number;
 }> = ({ item, packBrand, compact = false, extraCount = 0 }) => {
-  const [errored, setErrored] = useState(false);
-
   return (
     <div
       className={`w-full h-full bg-white flex items-center justify-center overflow-hidden relative ${
@@ -42,14 +47,14 @@ const TilePhoto: React.FC<{
           : 'rounded-lg p-1.5 shadow-sm border border-neutral-200/80'
       }`}
     >
-      {!errored && item.image ? (
+      {item.image ? (
         <img
           src={item.image}
           alt={`${item.name} - ${packBrand} Réf. ${item.ref}`}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={() => setErrored(true)}
+          onError={handleTileImageError}
           className="w-full h-full object-contain"
         />
       ) : (

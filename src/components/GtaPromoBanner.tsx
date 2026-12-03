@@ -22,7 +22,7 @@ const PACK_SUMMARIES: Record<
 > = {
   'pack-night-garage-essentiel-wam': {
     tierLabel: 'Essentiel',
-    summary: 'Servante 5 tiroirs + 219 douilles + baladeuse + frontale',
+    summary: 'Servante 3 plateaux + 2 tiroirs + 219 douilles + baladeuse + frontale',
   },
   'pack-night-garage-wam': {
     tierLabel: 'Pro',

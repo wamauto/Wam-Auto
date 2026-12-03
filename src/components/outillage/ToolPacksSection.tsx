@@ -17,11 +17,16 @@ import { PackVisual } from './PackVisual';
 import { pageToPath } from '../../utils/seoManager';
 import { isGtaPromoPackId } from '../../data/gtaPromo';
 
+const handleProductImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+  const img = e.currentTarget;
+  if (img.dataset.fallbackApplied === '1') return;
+  img.dataset.fallbackApplied = '1';
+  img.src = '/img/placeholder.svg';
+};
+
 interface ToolPacksSectionProps {
   packs: ToolProduct[];
   justAddedId: string | null;
-  failedImages: Record<string, boolean>;
-  onImageError: (id: string) => void;
   onViewProduct: (product: ToolProduct, imageIdx?: number) => void;
   onAddToCart: (product: ToolProduct, qty?: number) => void;
   onOpenProductCart: (product: ToolProduct) => void;
@@ -31,8 +36,6 @@ interface ToolPacksSectionProps {
 export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
   packs,
   justAddedId,
-  failedImages,
-  onImageError,
   onViewProduct,
   onAddToCart,
   onOpenProductCart,
@@ -91,7 +94,7 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
               : pack.image
                 ? [pack.image]
                 : [];
-          const showImage = pack.image && !failedImages[pack.id];
+          const showImage = Boolean(pack.image);
           const isNightGaragePack = isGtaPromoPackId(pack.id);
 
           return (
@@ -134,8 +137,10 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                     <img
                       src={pack.image}
                       alt={`${pack.name} - ${pack.brand} Réf. ${pack.sku}`}
+                      loading="lazy"
+                      decoding="async"
                       referrerPolicy="no-referrer"
-                      onError={() => onImageError(pack.id)}
+                      onError={handleProductImageError}
                       className={`w-full max-h-[260px] object-center transition-transform duration-300 hover:scale-103 ${
                         pack.imageFit === 'contain' ? 'object-contain' : 'object-cover rounded-xl'
                       }`}
@@ -175,7 +180,10 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                         <img
                           src={imgUrl}
                           alt={`${pack.name} - ${pack.brand} Réf. ${pack.sku} vue ${idx + 1}`}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
+                          onError={handleProductImageError}
                           className="w-full h-full object-contain"
                         />
                       </button>

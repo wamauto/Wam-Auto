@@ -108,6 +108,176 @@ function isRateLimited(ip) {
   return false;
 }
 
+// Sodise product image proxy + disk cache (14-day TTL, max 6 MB, max 4 concurrent downloads)
+const IMAGE_CACHE_DIR = path.resolve(__dirname, 'image-cache');
+const IMAGE_CACHE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+const IMAGE_CACHE_MAX_BYTES = 6 * 1024 * 1024;
+const IMAGE_FETCH_TIMEOUT_MS = 12000;
+const IMAGE_MAX_CONCURRENT_DOWNLOADS = 4;
+const SODISE_REF_REGEX = /^[A-Za-z0-9.]{3,20}$/;
+const SODISE_IMG_PATH_REGEX =
+  /sylius_shop_product_original\/([0-9a-f]{2}\/[0-9a-f]{2}\/[0-9a-f]+\.(?:jpg|jpeg|png|webp))/;
+
+try {
+  fs.mkdirSync(IMAGE_CACHE_DIR, { recursive: true });
+} catch (err) {
+  console.error('Failed to create image-cache directory:', err?.message || err);
+}
+
+const inFlightImageFetches = new Map();
+let activeImageDownloads = 0;
+const pendingImageQueue = [];
+
+function runWithSodiseConcurrencyLimit(taskFn) {
+  return new Promise((resolve, reject) => {
+    const execute = async () => {
+      activeImageDownloads += 1;
+      try {
+        resolve(await taskFn());
+      } catch (err) {
+        reject(err);
+      } finally {
+        activeImageDownloads -= 1;
+        const nextTask = pendingImageQueue.shift();
+        if (nextTask) nextTask();
+      }
+    };
+
+    if (activeImageDownloads < IMAGE_MAX_CONCURRENT_DOWNLOADS) {
+      execute();
+    } else {
+      pendingImageQueue.push(execute);
+    }
+  });
+}
+
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), IMAGE_FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, {
+      ...options,
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function downloadAndCacheSodiseImage(ref, cachePath) {
+  if (inFlightImageFetches.has(ref)) {
+    return inFlightImageFetches.get(ref);
+  }
+
+  const job = runWithSodiseConcurrencyLimit(async () => {
+    const searchUrl = `https://www.sodise.com/search/${encodeURIComponent(ref)}`;
+    const searchRes = await fetchWithTimeout(searchUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; WAMAutoBot/1.0)',
+        'Accept-Language': 'fr-FR',
+      },
+    });
+    if (!searchRes.ok) {
+      throw new Error(`Search HTTP ${searchRes.status}`);
+    }
+
+    const html = await searchRes.text();
+    const match = html.match(SODISE_IMG_PATH_REGEX);
+    if (!match || !match[1]) {
+      throw new Error('No image path found in search HTML');
+    }
+
+    const imgUrl = `https://www.sodise.com/media/cache/resolve/sylius_shop_product_original/${match[1]}`;
+    const imgRes = await fetchWithTimeout(imgUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; WAMAutoBot/1.0)',
+        'Accept-Language': 'fr-FR',
+      },
+    });
+    if (!imgRes.ok) {
+      throw new Error(`Image HTTP ${imgRes.status}`);
+    }
+
+    const contentType = String(imgRes.headers.get('content-type') || '').toLowerCase();
+    if (!contentType.startsWith('image/')) {
+      throw new Error(`Unexpected content-type: ${contentType || 'missing'}`);
+    }
+
+    const contentLengthHeader = Number(imgRes.headers.get('content-length') || 0);
+    if (Number.isFinite(contentLengthHeader) && contentLengthHeader > IMAGE_CACHE_MAX_BYTES) {
+      throw new Error(`Image content-length exceeds 6 MB (${contentLengthHeader})`);
+    }
+
+    const arrayBuf = await imgRes.arrayBuffer();
+    const buffer = Buffer.from(arrayBuf);
+    if (buffer.byteLength === 0 || buffer.byteLength > IMAGE_CACHE_MAX_BYTES) {
+      throw new Error(`Invalid image size (${buffer.byteLength} bytes)`);
+    }
+
+    const tmpPath = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
+    await fs.promises.writeFile(tmpPath, buffer);
+    await fs.promises.rename(tmpPath, cachePath);
+    return buffer;
+  }).finally(() => {
+    inFlightImageFetches.delete(ref);
+  });
+
+  inFlightImageFetches.set(ref, job);
+  return job;
+}
+
+app.get('/img/p/:ref.jpg', async (req, res) => {
+  const ref = typeof req.params.ref === 'string' ? req.params.ref.trim() : '';
+  if (!SODISE_REF_REGEX.test(ref) || ref.includes('..')) {
+    return res.redirect(302, '/img/placeholder.svg');
+  }
+
+  const cachePath = path.resolve(IMAGE_CACHE_DIR, `${ref}.jpg`);
+  if (!cachePath.startsWith(IMAGE_CACHE_DIR + path.sep)) {
+    return res.redirect(302, '/img/placeholder.svg');
+  }
+
+  let hasStaleCache = false;
+  try {
+    const stat = await fs.promises.stat(cachePath);
+    if (stat.isFile() && stat.size > 0) {
+      hasStaleCache = true;
+      const ageMs = Date.now() - stat.mtimeMs;
+      if (ageMs < IMAGE_CACHE_MAX_AGE_MS) {
+        res.setHeader('Content-Type', 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+        return res.sendFile(cachePath);
+      }
+    }
+  } catch {
+    // Cache miss
+  }
+
+  try {
+    const buffer = await downloadAndCacheSodiseImage(ref, cachePath);
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.status(200).send(buffer);
+  } catch (err) {
+    console.warn(`[img-cache] Failed for ref ${ref}: ${err?.message || err}`);
+    if (hasStaleCache) {
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+      return res.sendFile(cachePath, (sendErr) => {
+        if (sendErr && !res.headersSent) {
+          res.redirect(302, '/img/placeholder.svg');
+        }
+      });
+    }
+    return res.redirect(302, '/img/placeholder.svg');
+  }
+});
+
+app.get('/img/p/*', (_req, res) => {
+  return res.redirect(302, '/img/placeholder.svg');
+});
+
 // Serve static assets from dist
 app.use(express.static(path.join(__dirname, 'dist')));
 

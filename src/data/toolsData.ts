@@ -1,7 +1,7 @@
 import { ToolProduct, ToolDomain, ToolDocument } from '../types';
 import { PDF_EXTRA_CATALOG } from './pdfCatalogData';
 import { PDF_NOEL_PACKS } from './pdfPacksData';
-import { SODISE_IMG_BASE, SODISE_IMAGES } from './sodiseImages';
+import { SODISE_IMAGES } from './sodiseImages';
 import { SODISE_DOC_BASE, SODISE_DOCS } from './sodiseDocs';
 
 export const TOOL_DOMAINS: ToolDomain[] = [
@@ -1045,10 +1045,9 @@ const enrichWithSodiseImage = (product: ToolProduct): ToolProduct => {
   if (hasExistingImage) return product;
 
   const refKey = extractProductRef(product.sku);
-  const sodiseHash = SODISE_IMAGES[refKey];
-  if (!sodiseHash) return product;
+  if (!SODISE_IMAGES[refKey]) return product;
 
-  const imageUrl = `${SODISE_IMG_BASE}${sodiseHash}.jpg`;
+  const imageUrl = `/img/p/${refKey}.jpg`;
   return {
     ...product,
     image: imageUrl,
@@ -1113,8 +1112,7 @@ export const getPackComponentItems = (pack: ToolProduct): PackComponentVisualIte
 
   for (const ref of refs) {
     const catalogItem = SINGLE_PRODUCT_BY_REF.get(ref);
-    const sodiseHash = SODISE_IMAGES[ref];
-    const sodiseUrl = sodiseHash ? `${SODISE_IMG_BASE}${sodiseHash}.jpg` : '';
+    const sodiseUrl = SODISE_IMAGES[ref] ? `/img/p/${ref}.jpg` : '';
     const isNightGarage =
       pack.id === 'pack-night-garage-essentiel-wam' ||
       pack.id === 'pack-night-garage-wam' ||
