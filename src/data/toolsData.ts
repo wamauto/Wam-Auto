@@ -1114,9 +1114,14 @@ export const getPackComponentItems = (pack: ToolProduct): PackComponentVisualIte
   for (const ref of refs) {
     const catalogItem = SINGLE_PRODUCT_BY_REF.get(ref);
     const sodiseHash = SODISE_IMAGES[ref];
-    const image =
-      catalogItem?.image ||
-      (sodiseHash ? `${SODISE_IMG_BASE}${sodiseHash}.jpg` : '');
+    const sodiseUrl = sodiseHash ? `${SODISE_IMG_BASE}${sodiseHash}.jpg` : '';
+    const isNightGarage =
+      pack.id === 'pack-night-garage-essentiel-wam' ||
+      pack.id === 'pack-night-garage-wam' ||
+      pack.id === 'pack-night-garage-ultime-wam';
+    const image = isNightGarage
+      ? sodiseUrl || catalogItem?.image || ''
+      : catalogItem?.image || sodiseUrl;
 
     if (image) {
       resolved.push({
