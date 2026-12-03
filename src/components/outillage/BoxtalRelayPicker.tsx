@@ -152,6 +152,7 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
   const [accessToken, setAccessToken] = useState<string>('');
   const [mapReady, setMapReady] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+  const [showManualHint, setShowManualHint] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [searchQuery, setSearchQuery] = useState(customerCity);
   const [hasEditedQuery, setHasEditedQuery] = useState(false);
@@ -159,14 +160,33 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
   const [mapInstanceKey, setMapInstanceKey] = useState(0);
 
   const boxtalInstanceRef = useRef<BoxtalParcelPointInstance | null>(null);
-  const pendingSearchRef = useRef<{ zipCode: string; city: string } | null>(null);
+  const boxtalTokenRef = useRef<string>('');
+  const mapReadyRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const markMapReadyRef = useRef<() => void>(() => {});
+  const pendingSearchRef = useRef<{ zipCode: string; city: string; raw: string } | null>(null);
+  const pendingSearchTimerRef = useRef<number | null>(null);
+  const iframeLoadTimerRef = useRef<number | null>(null);
+  const iframeLoadedRef = useRef(false);
+  const manualHintTimerRef = useRef<number | null>(null);
+  const attachedIframesRef = useRef<WeakSet<HTMLIFrameElement>>(new WeakSet());
+
   const onSelectRef = useRef(onSelectRelayPoint);
   const onAutoFillCityRef = useRef(onAutoFillCustomerCity);
   const customerCityRef = useRef(customerCity);
+  const searchQueryRef = useRef(searchQuery);
 
   onSelectRef.current = onSelectRelayPoint;
   onAutoFillCityRef.current = onAutoFillCustomerCity;
   customerCityRef.current = customerCity;
+  searchQueryRef.current = searchQuery;
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   // Sync search field with customer form city until manually edited
   useEffect(() => {
@@ -264,67 +284,162 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
 
     const containerEl = document.getElementById('wam-parcel-map');
     const BoxtalCtor = window.BoxtalParcelPointMap?.BoxtalParcelPointMap;
-    if (!containerEl || !BoxtalCtor) {
+    if (!BoxtalCtor) {
       setMode('fallback');
       return;
     }
+    if (!containerEl) {
+      return;
+    }
 
-    let cancelled = false;
-    setMapReady(false);
-    containerEl.innerHTML = '';
+    markMapReadyRef.current = () => {
+      if (!isMountedRef.current) return;
+      if (iframeLoadTimerRef.current !== null) {
+        window.clearTimeout(iframeLoadTimerRef.current);
+        iframeLoadTimerRef.current = null;
+      }
+      if (manualHintTimerRef.current !== null) {
+        window.clearTimeout(manualHintTimerRef.current);
+        manualHintTimerRef.current = null;
+      }
+      setShowManualHint(false);
 
-    const loadTimeout = window.setTimeout(() => {
-      if (!cancelled) {
+      if (!mapReadyRef.current) {
+        mapReadyRef.current = true;
+        setMapReady(true);
+      }
+
+      const activeInstance = boxtalInstanceRef.current;
+      if (!activeInstance) return;
+
+      if (pendingSearchTimerRef.current !== null) {
+        window.clearTimeout(pendingSearchTimerRef.current);
+        pendingSearchTimerRef.current = null;
+      }
+
+      const pending = pendingSearchRef.current;
+      if (pending) {
+        pendingSearchRef.current = null;
+        triggerBoxtalSearch(activeInstance, pending.raw);
+      } else if (searchQueryRef.current.trim().length >= 2) {
+        triggerBoxtalSearch(activeInstance, searchQueryRef.current);
+      }
+    };
+
+    const scheduleReadyAfterIframeLoad = () => {
+      if (!isMountedRef.current || mapReadyRef.current) return;
+      if (iframeLoadTimerRef.current !== null) {
+        window.clearTimeout(iframeLoadTimerRef.current);
+      }
+      iframeLoadTimerRef.current = window.setTimeout(() => {
+        iframeLoadTimerRef.current = null;
+        markMapReadyRef.current();
+      }, 1200);
+    };
+
+    const attachIframeLoadListener = (iframeEl: HTMLIFrameElement | null) => {
+      if (!iframeEl || attachedIframesRef.current.has(iframeEl)) return;
+      attachedIframesRef.current.add(iframeEl);
+
+      iframeEl.addEventListener(
+        'load',
+        () => {
+          iframeLoadedRef.current = true;
+          scheduleReadyAfterIframeLoad();
+        },
+        { once: true }
+      );
+    };
+
+    // Observe #wam-parcel-map so load listener attaches as soon as Boxtal SDK adds the iframe
+    const observer = new MutationObserver(() => {
+      const iframeEl = containerEl.querySelector('iframe');
+      if (iframeEl) {
+        attachIframeLoadListener(iframeEl);
+      }
+    });
+    observer.observe(containerEl, { childList: true, subtree: true });
+
+    // Start 20s manual-fallback hint timer if map is not ready yet
+    if (!mapReadyRef.current && manualHintTimerRef.current === null) {
+      manualHintTimerRef.current = window.setTimeout(() => {
+        manualHintTimerRef.current = null;
+        if (isMountedRef.current && !mapReadyRef.current) {
+          setShowManualHint(true);
+        }
+      }, 20000);
+    }
+
+    const existingIframe = containerEl.querySelector('iframe');
+    const hasActiveInstanceForToken =
+      Boolean(boxtalInstanceRef.current) &&
+      boxtalTokenRef.current === accessToken &&
+      Boolean(existingIframe);
+
+    if (hasActiveInstanceForToken) {
+      // Reuse existing instance (StrictMode double-mount or parent re-render) without wiping container
+      attachIframeLoadListener(existingIframe);
+      if (iframeLoadedRef.current && !mapReadyRef.current && iframeLoadTimerRef.current === null) {
+        scheduleReadyAfterIframeLoad();
+      }
+    } else {
+      mapReadyRef.current = false;
+      iframeLoadedRef.current = false;
+      setMapReady(false);
+      setShowManualHint(false);
+      containerEl.innerHTML = '';
+
+      try {
+        const instance = new BoxtalCtor({
+          domToLoadMap: '#wam-parcel-map',
+          accessToken,
+          config: {
+            locale: 'fr',
+            parcelPointNetworks: [{ code: RELAY_NETWORK_CODE }],
+            options: {
+              primaryColor: '#fbbf24',
+              autoSelectNearestParcelPoint: true,
+            },
+          },
+          onMapLoaded: () => {
+            markMapReadyRef.current();
+          },
+        });
+
+        if (typeof instance.onSearchParcelPointsResponse === 'function') {
+          instance.onSearchParcelPointsResponse(() => {
+            if (isMountedRef.current) {
+              setIsSearching(false);
+            }
+          });
+        }
+
+        boxtalInstanceRef.current = instance;
+        boxtalTokenRef.current = accessToken;
+
+        const createdIframe = containerEl.querySelector('iframe');
+        if (createdIframe) {
+          attachIframeLoadListener(createdIframe);
+        }
+      } catch {
         setMode('fallback');
       }
-    }, 15000);
-
-    try {
-      const instance = new BoxtalCtor({
-        domToLoadMap: '#wam-parcel-map',
-        accessToken,
-        config: {
-          locale: 'fr',
-          parcelPointNetworks: [{ code: RELAY_NETWORK_CODE }],
-          options: {
-            primaryColor: '#fbbf24',
-            autoSelectNearestParcelPoint: true,
-          },
-        },
-        onMapLoaded: () => {
-          window.clearTimeout(loadTimeout);
-          if (cancelled) return;
-          setMapReady(true);
-
-          const pending = pendingSearchRef.current;
-          if (pending) {
-            pendingSearchRef.current = null;
-            const queryStr = [pending.zipCode, pending.city].filter(Boolean).join(' ');
-            triggerBoxtalSearch(instance, queryStr);
-          } else if (searchQuery.trim().length >= 2) {
-            triggerBoxtalSearch(instance, searchQuery);
-          }
-        },
-      });
-
-      if (typeof instance.onSearchParcelPointsResponse === 'function') {
-        instance.onSearchParcelPointsResponse(() => {
-          if (!cancelled) {
-            setIsSearching(false);
-          }
-        });
-      }
-
-      boxtalInstanceRef.current = instance;
-    } catch {
-      window.clearTimeout(loadTimeout);
-      setMode('fallback');
     }
 
     return () => {
-      cancelled = true;
-      window.clearTimeout(loadTimeout);
-      boxtalInstanceRef.current = null;
+      observer.disconnect();
+      if (iframeLoadTimerRef.current !== null) {
+        window.clearTimeout(iframeLoadTimerRef.current);
+        iframeLoadTimerRef.current = null;
+      }
+      if (manualHintTimerRef.current !== null) {
+        window.clearTimeout(manualHintTimerRef.current);
+        manualHintTimerRef.current = null;
+      }
+      if (pendingSearchTimerRef.current !== null) {
+        window.clearTimeout(pendingSearchTimerRef.current);
+        pendingSearchTimerRef.current = null;
+      }
     };
   }, [mode, accessToken, selectedRelayPoint, mapInstanceKey]);
 
@@ -337,16 +452,41 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
     setSearchError('');
 
     const instance = boxtalInstanceRef.current;
-    if (!instance || !mapReady) {
-      pendingSearchRef.current = parseZipAndCity(trimmed);
-      setIsSearching(true);
+    if (instance && mapReadyRef.current) {
+      if (pendingSearchTimerRef.current !== null) {
+        window.clearTimeout(pendingSearchTimerRef.current);
+        pendingSearchTimerRef.current = null;
+      }
+      pendingSearchRef.current = null;
+      triggerBoxtalSearch(instance, trimmed);
       return;
     }
 
-    triggerBoxtalSearch(instance, trimmed);
+    // Queue pending search until map is ready, with a 3s force-dispatch fallback
+    pendingSearchRef.current = { ...parseZipAndCity(trimmed), raw: trimmed };
+    setIsSearching(true);
+
+    if (pendingSearchTimerRef.current !== null) {
+      window.clearTimeout(pendingSearchTimerRef.current);
+    }
+    pendingSearchTimerRef.current = window.setTimeout(() => {
+      pendingSearchTimerRef.current = null;
+      const queued = pendingSearchRef.current;
+      const currentInstance = boxtalInstanceRef.current;
+      if (queued && currentInstance) {
+        pendingSearchRef.current = null;
+        triggerBoxtalSearch(currentInstance, queued.raw);
+      }
+    }, 3000);
   };
 
   const handleChangeRelay = () => {
+    boxtalInstanceRef.current = null;
+    boxtalTokenRef.current = '';
+    mapReadyRef.current = false;
+    iframeLoadedRef.current = false;
+    setMapReady(false);
+    setShowManualHint(false);
     onSelectRelayPoint(null);
     setMapInstanceKey((prev) => prev + 1);
   };
@@ -509,6 +649,18 @@ export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
           className="w-full h-[460px] md:h-[420px] rounded-xl overflow-hidden"
         />
       </div>
+
+      {showManualHint && (
+        <div className="text-center pt-0.5">
+          <button
+            type="button"
+            onClick={() => setMode('fallback')}
+            className="text-[11px] text-neutral-400 hover:text-amber-300 underline transition-colors cursor-pointer"
+          >
+            La carte ne s&apos;affiche pas ? Saisir mon Point Relais à la main
+          </button>
+        </div>
+      )}
     </div>
   );
 };
