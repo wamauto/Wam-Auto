@@ -1,0 +1,514 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2, MapPin, Search, AlertCircle, RotateCcw } from 'lucide-react';
+import {
+  BOXTAL_PARCEL_MAP_SCRIPT_URL,
+  RELAY_NETWORK_CODE,
+  SelectedRelayPoint,
+} from '../../data/shippingConfig';
+
+interface BoxtalParcelPointInstance {
+  searchParcelPoints: (
+    address: { country: string; zipCode?: string; city?: string },
+    callback: (parcelPoint: unknown) => void
+  ) => void;
+  onSearchParcelPointsResponse?: (callback: (res: unknown) => void) => void;
+  clearParcelPoints?: () => void;
+}
+
+interface BoxtalParcelPointGlobal {
+  BoxtalParcelPointMap: new (options: {
+    domToLoadMap: string;
+    accessToken: string;
+    config: {
+      locale: string;
+      parcelPointNetworks: Array<{ code: string }>;
+      options?: {
+        primaryColor?: string;
+        autoSelectNearestParcelPoint?: boolean;
+      };
+    };
+    onMapLoaded?: () => void;
+  }) => BoxtalParcelPointInstance;
+}
+
+declare global {
+  interface Window {
+    BoxtalParcelPointMap?: BoxtalParcelPointGlobal;
+  }
+}
+
+let boxtalScriptPromise: Promise<void> | null = null;
+
+function loadBoxtalMapScript(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Browser window unavailable'));
+  }
+  if (window.BoxtalParcelPointMap?.BoxtalParcelPointMap) {
+    return Promise.resolve();
+  }
+  if (boxtalScriptPromise) {
+    return boxtalScriptPromise;
+  }
+
+  boxtalScriptPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${BOXTAL_PARCEL_MAP_SCRIPT_URL}"]`
+    );
+    if (existing) {
+      if (window.BoxtalParcelPointMap?.BoxtalParcelPointMap) {
+        resolve();
+        return;
+      }
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener(
+        'error',
+        () => {
+          boxtalScriptPromise = null;
+          reject(new Error('Boxtal script failed'));
+        },
+        { once: true }
+      );
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = BOXTAL_PARCEL_MAP_SCRIPT_URL;
+    script.async = true;
+    script.onload = () => {
+      if (window.BoxtalParcelPointMap?.BoxtalParcelPointMap) {
+        resolve();
+      } else {
+        boxtalScriptPromise = null;
+        reject(new Error('BoxtalParcelPointMap unavailable after load'));
+      }
+    };
+    script.onerror = () => {
+      boxtalScriptPromise = null;
+      reject(new Error('Failed to load Boxtal map script'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return boxtalScriptPromise;
+}
+
+function parseZipAndCity(raw: string): { zipCode: string; city: string } {
+  const trimmed = raw.trim();
+  const zipMatch = trimmed.match(/\b(\d{5})\b/);
+  const zipCode = zipMatch ? zipMatch[1] : '';
+  const city = trimmed
+    .replace(/\b\d{5}\b/g, ' ')
+    .replace(/[,;]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { zipCode, city };
+}
+
+function extractRelayPointFromBoxtal(raw: unknown): SelectedRelayPoint | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const record = raw as Record<string, unknown>;
+  const point =
+    record.parcelPoint && typeof record.parcelPoint === 'object'
+      ? (record.parcelPoint as Record<string, unknown>)
+      : record;
+  const loc =
+    point.location && typeof point.location === 'object'
+      ? (point.location as Record<string, unknown>)
+      : point.address && typeof point.address === 'object'
+        ? (point.address as Record<string, unknown>)
+        : point;
+
+  const code = String(point.code ?? point.id ?? '').trim().slice(0, 200);
+  const name = String(point.name ?? point.label ?? '').trim().slice(0, 200);
+  const address = String(
+    loc.street ?? point.street ?? (typeof point.address === 'string' ? point.address : '') ?? ''
+  )
+    .trim()
+    .slice(0, 200);
+  const zipCode = String(loc.zipCode ?? point.zipCode ?? point.postalCode ?? '')
+    .trim()
+    .slice(0, 200);
+  const city = String(loc.city ?? point.city ?? '').trim().slice(0, 200);
+
+  if (!code && !name && !address) return null;
+
+  return { code, name, address, zipCode, city };
+}
+
+interface BoxtalRelayPickerProps {
+  customerCity: string;
+  selectedRelayPoint: SelectedRelayPoint | null;
+  onSelectRelayPoint: (point: SelectedRelayPoint | null) => void;
+  onAutoFillCustomerCity?: (cityLabel: string) => void;
+}
+
+export const BoxtalRelayPicker: React.FC<BoxtalRelayPickerProps> = ({
+  customerCity,
+  selectedRelayPoint,
+  onSelectRelayPoint,
+  onAutoFillCustomerCity,
+}) => {
+  const [mode, setMode] = useState<'loading' | 'map' | 'fallback'>('loading');
+  const [accessToken, setAccessToken] = useState<string>('');
+  const [mapReady, setMapReady] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [searchQuery, setSearchQuery] = useState(customerCity);
+  const [hasEditedQuery, setHasEditedQuery] = useState(false);
+  const [manualText, setManualText] = useState('');
+  const [mapInstanceKey, setMapInstanceKey] = useState(0);
+
+  const boxtalInstanceRef = useRef<BoxtalParcelPointInstance | null>(null);
+  const pendingSearchRef = useRef<{ zipCode: string; city: string } | null>(null);
+  const onSelectRef = useRef(onSelectRelayPoint);
+  const onAutoFillCityRef = useRef(onAutoFillCustomerCity);
+  const customerCityRef = useRef(customerCity);
+
+  onSelectRef.current = onSelectRelayPoint;
+  onAutoFillCityRef.current = onAutoFillCustomerCity;
+  customerCityRef.current = customerCity;
+
+  // Sync search field with customer form city until manually edited
+  useEffect(() => {
+    if (!hasEditedQuery) {
+      setSearchQuery(customerCity);
+    }
+  }, [customerCity, hasEditedQuery]);
+
+  // Check Boxtal availability & load script + map token lazily
+  useEffect(() => {
+    let cancelled = false;
+
+    const initAvailabilityAndToken = async () => {
+      try {
+        const statusRes = await fetch('/api/boxtal/status');
+        const statusData = statusRes.ok ? await statusRes.json().catch(() => null) : null;
+        if (cancelled) return;
+
+        if (!statusData?.enabled) {
+          setMode('fallback');
+          return;
+        }
+
+        const [, tokenRes] = await Promise.all([
+          loadBoxtalMapScript(),
+          fetch('/api/boxtal/map-token', { cache: 'no-store' }),
+        ]);
+
+        if (cancelled) return;
+
+        if (!tokenRes.ok) {
+          setMode('fallback');
+          return;
+        }
+
+        const tokenData = await tokenRes.json().catch(() => null);
+        if (!tokenData?.enabled || typeof tokenData?.accessToken !== 'string' || !tokenData.accessToken) {
+          setMode('fallback');
+          return;
+        }
+
+        if (!cancelled) {
+          setAccessToken(tokenData.accessToken);
+          setMode('map');
+        }
+      } catch {
+        if (!cancelled) {
+          setMode('fallback');
+        }
+      }
+    };
+
+    initAvailabilityAndToken();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const triggerBoxtalSearch = (instance: BoxtalParcelPointInstance, queryText: string) => {
+    const { zipCode, city } = parseZipAndCity(queryText);
+    if (!zipCode && !city) {
+      setSearchError('Saisissez un code postal ou une ville pour rechercher un Point Relais.');
+      return;
+    }
+    setSearchError('');
+    setIsSearching(true);
+    instance.searchParcelPoints(
+      {
+        country: 'FR',
+        ...(zipCode ? { zipCode } : {}),
+        ...(city ? { city } : {}),
+      },
+      (rawPoint) => {
+        setIsSearching(false);
+        const parsed = extractRelayPointFromBoxtal(rawPoint);
+        if (parsed) {
+          onSelectRef.current(parsed);
+          if (!customerCityRef.current.trim()) {
+            const label = [parsed.zipCode, parsed.city].filter(Boolean).join(' ').trim();
+            if (label) {
+              onAutoFillCityRef.current?.(label);
+            }
+          }
+        }
+      }
+    );
+  };
+
+  // Mount Boxtal Parcel Point Map widget when in map mode & no relay point chosen yet
+  useEffect(() => {
+    if (mode !== 'map' || !accessToken || selectedRelayPoint) {
+      return;
+    }
+
+    const containerEl = document.getElementById('wam-parcel-map');
+    const BoxtalCtor = window.BoxtalParcelPointMap?.BoxtalParcelPointMap;
+    if (!containerEl || !BoxtalCtor) {
+      setMode('fallback');
+      return;
+    }
+
+    let cancelled = false;
+    setMapReady(false);
+    containerEl.innerHTML = '';
+
+    const loadTimeout = window.setTimeout(() => {
+      if (!cancelled) {
+        setMode('fallback');
+      }
+    }, 15000);
+
+    try {
+      const instance = new BoxtalCtor({
+        domToLoadMap: '#wam-parcel-map',
+        accessToken,
+        config: {
+          locale: 'fr',
+          parcelPointNetworks: [{ code: RELAY_NETWORK_CODE }],
+          options: {
+            primaryColor: '#fbbf24',
+            autoSelectNearestParcelPoint: true,
+          },
+        },
+        onMapLoaded: () => {
+          window.clearTimeout(loadTimeout);
+          if (cancelled) return;
+          setMapReady(true);
+
+          const pending = pendingSearchRef.current;
+          if (pending) {
+            pendingSearchRef.current = null;
+            const queryStr = [pending.zipCode, pending.city].filter(Boolean).join(' ');
+            triggerBoxtalSearch(instance, queryStr);
+          } else if (searchQuery.trim().length >= 2) {
+            triggerBoxtalSearch(instance, searchQuery);
+          }
+        },
+      });
+
+      if (typeof instance.onSearchParcelPointsResponse === 'function') {
+        instance.onSearchParcelPointsResponse(() => {
+          if (!cancelled) {
+            setIsSearching(false);
+          }
+        });
+      }
+
+      boxtalInstanceRef.current = instance;
+    } catch {
+      window.clearTimeout(loadTimeout);
+      setMode('fallback');
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(loadTimeout);
+      boxtalInstanceRef.current = null;
+    };
+  }, [mode, accessToken, selectedRelayPoint, mapInstanceKey]);
+
+  const handleSearchClick = () => {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      setSearchError('Indiquez au moins un code postal ou une ville (ex : 59000 Lille).');
+      return;
+    }
+    setSearchError('');
+
+    const instance = boxtalInstanceRef.current;
+    if (!instance || !mapReady) {
+      pendingSearchRef.current = parseZipAndCity(trimmed);
+      setIsSearching(true);
+      return;
+    }
+
+    triggerBoxtalSearch(instance, trimmed);
+  };
+
+  const handleChangeRelay = () => {
+    onSelectRelayPoint(null);
+    setMapInstanceKey((prev) => prev + 1);
+  };
+
+  if (mode === 'loading') {
+    return (
+      <div className="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center gap-3 text-xs text-neutral-300">
+        <Loader2 className="w-4 h-4 text-amber-400 animate-spin shrink-0" />
+        <span>Chargement de la carte des Points Relais Mondial Relay…</span>
+      </div>
+    );
+  }
+
+  if (mode === 'fallback') {
+    return (
+      <div className="p-3.5 rounded-2xl bg-neutral-900 border border-amber-400/35 space-y-2">
+        <label
+          htmlFor="wam-manual-relay-input"
+          className="text-xs font-bold text-white flex items-center gap-1.5"
+        >
+          <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span>
+            Point Relais souhaité (adresse ou code) <span className="text-amber-400">*</span>
+          </span>
+        </label>
+        <input
+          id="wam-manual-relay-input"
+          type="text"
+          maxLength={200}
+          placeholder="Ex : Relais Tabac du Centre, 59100 Roubaix ou code Mondial Relay"
+          value={manualText}
+          onChange={(e) => {
+            const val = e.target.value;
+            setManualText(val);
+            const trimmed = val.trim().slice(0, 200);
+            if (!trimmed) {
+              onSelectRelayPoint(null);
+            } else {
+              onSelectRelayPoint({
+                code: '',
+                name: trimmed,
+                address: '',
+                zipCode: '',
+                city: '',
+              });
+            }
+          }}
+          className="w-full bg-neutral-950 border border-neutral-700 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400"
+        />
+        <p className="text-[11px] text-neutral-400 leading-snug">
+          Indiquez le nom, l’adresse ou le code de votre Point Relais Mondial Relay préféré.
+        </p>
+      </div>
+    );
+  }
+
+  if (selectedRelayPoint) {
+    const locationLine = [
+      selectedRelayPoint.address,
+      [selectedRelayPoint.zipCode, selectedRelayPoint.city].filter(Boolean).join(' '),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    return (
+      <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/45 space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <span className="text-xs font-bold text-emerald-300 block leading-snug">
+              📍 Point Relais choisi : {selectedRelayPoint.name || selectedRelayPoint.code}
+            </span>
+            <p className="text-[11px] text-neutral-200 leading-relaxed break-words">
+              {selectedRelayPoint.code && (
+                <span className="inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-700 text-amber-300 mr-1.5">
+                  {selectedRelayPoint.code}
+                </span>
+              )}
+              {locationLine}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleChangeRelay}
+            className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-[11px] font-bold text-amber-300 inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Changer</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-3.5 rounded-2xl bg-neutral-900 border border-amber-400/35 space-y-3 overflow-x-hidden">
+      <div className="space-y-1">
+        <span className="text-xs font-bold text-white flex items-center gap-1.5">
+          <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span>
+            Choisissez votre Point Relais Mondial Relay <span className="text-amber-400">*</span>
+          </span>
+        </span>
+        <p className="text-[11px] text-neutral-400 leading-snug">
+          Recherchez votre code postal ou votre ville puis sélectionnez un relais sur la carte.
+        </p>
+      </div>
+
+      {/* Search bar (Postal code + city) */}
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          type="text"
+          aria-label="Code postal et ville pour rechercher un Point Relais"
+          placeholder="Code postal + ville (ex : 59100 Roubaix)"
+          value={searchQuery}
+          onChange={(e) => {
+            setHasEditedQuery(true);
+            setSearchQuery(e.target.value);
+            if (searchError) setSearchError('');
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleSearchClick();
+            }
+          }}
+          className="flex-1 min-w-0 bg-neutral-950 border border-neutral-700 rounded-xl px-3 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400"
+        />
+        <button
+          type="button"
+          onClick={handleSearchClick}
+          disabled={isSearching}
+          className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-neutral-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
+        >
+          {isSearching ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Search className="w-3.5 h-3.5" />
+          )}
+          <span>Rechercher les Points Relais</span>
+        </button>
+      </div>
+
+      {searchError && (
+        <p className="text-[11px] text-red-300 flex items-center gap-1.5">
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+          <span>{searchError}</span>
+        </p>
+      )}
+
+      {/* Map container: full width, 460px mobile / 420px desktop, rounded corners, no horizontal overflow */}
+      <div className="relative w-full overflow-hidden rounded-xl border border-neutral-700 bg-neutral-950">
+        {!mapReady && (
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-neutral-950/90 text-xs text-neutral-300 pointer-events-none">
+            <Loader2 className="w-5 h-5 text-amber-400 animate-spin" />
+            <span>Initialisation de la carte…</span>
+          </div>
+        )}
+        <div
+          id="wam-parcel-map"
+          className="w-full h-[460px] md:h-[420px] rounded-xl overflow-hidden"
+        />
+      </div>
+    </div>
+  );
+};

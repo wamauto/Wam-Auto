@@ -56,6 +56,8 @@ import { ToolPacksSection } from '../components/outillage/ToolPacksSection';
 import { ToolSavSection } from '../components/outillage/ToolSavSection';
 import { SpecificToolRequestSection } from '../components/outillage/SpecificToolRequestSection';
 import { PackVisual } from '../components/outillage/PackVisual';
+import { BoxtalRelayPicker } from '../components/outillage/BoxtalRelayPicker';
+import { SelectedRelayPoint, formatRelayPointSummary } from '../data/shippingConfig';
 import { GtaPromoBanner } from '../components/GtaPromoBanner';
 import {
   GTA_CONSOLES,
@@ -261,6 +263,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
   const [orderSubmitted, setOrderSubmitted] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [gtaConsole, setGtaConsole] = useState<GtaConsoleChoice | ''>('');
+  const [selectedRelayPoint, setSelectedRelayPoint] = useState<SelectedRelayPoint | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -560,6 +563,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     scrollToSection('catalogue-produits');
   };
 
+  const isRelaySelectionRequired = deliveryMode === 'relay' && relayShippingCost !== null;
+  const isRelayMissing = isRelaySelectionRequired && !selectedRelayPoint;
+
   const canPayWithStripe =
     stripeEnabled &&
     (deliveryMode === 'pickup' || deliveryMode === 'relay') &&
@@ -583,6 +589,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       return deliveryMode === 'relay'
         ? 'Veuillez indiquer votre ville, code postal ou Point Relais Mondial Relay.'
         : 'Veuillez indiquer votre ville ou adresse de livraison/retrait.';
+    }
+    if (isRelayMissing) {
+      return 'Veuillez sélectionner ou saisir votre Point Relais Mondial Relay avant de valider.';
     }
     if (deliveryMode === 'pickup' && melCheck.status !== 'in_mel') {
       return (
@@ -621,6 +630,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       ? `\nCADEAU : GTA 6 offert – console : ${gtaConsole}`
       : '';
 
+    const relayPointLine =
+      deliveryMode === 'relay' && selectedRelayPoint
+        ? `\nPOINT RELAIS : ${formatRelayPointSummary(selectedRelayPoint)}`
+        : '';
+
     const messagePrefix = stripeHeaderPrefix ? `${stripeHeaderPrefix}\n\n` : '';
 
     const formPayload = new FormData();
@@ -635,6 +649,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     formPayload.append('email', orderForm.email.trim());
     formPayload.append('cityPostalCode', orderForm.city.trim());
     formPayload.append('deliveryMode', deliveryLabel);
+    if (deliveryMode === 'relay' && selectedRelayPoint) {
+      formPayload.append('relayPoint', formatRelayPointSummary(selectedRelayPoint));
+    }
     if (gtaUnlocked && gtaConsole) {
       formPayload.append('gta6Console', gtaConsole);
     }
@@ -650,7 +667,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
         selectedShippingCost !== null
           ? formatEuro(cartTotal)
           : `${formatEuro(cartSubtotal - christmasDiscount)} + frais sur devis`
-      })${gtaGiftSummary}\n\nArticles:\n${itemsSummary}\n\nRemarques client: ${orderForm.notes || 'Aucune'}`
+      })${relayPointLine}${gtaGiftSummary}\n\nArticles:\n${itemsSummary}\n\nRemarques client: ${orderForm.notes || 'Aucune'}`
     );
 
     await fetch('https://formbold.com/s/oeYw5', {
@@ -682,6 +699,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       setOrderSubmitted(true);
       setCart([]);
       setGtaConsole('');
+      setSelectedRelayPoint(null);
     }
   };
 
@@ -724,6 +742,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             quantity: item.quantity,
           })),
           deliveryMode,
+          relayPoint: deliveryMode === 'relay' ? selectedRelayPoint : undefined,
           customer: {
             fullName: orderForm.fullName.trim(),
             email: orderForm.email.trim(),
@@ -3446,7 +3465,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
           onClick={() => setCartOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-neutral-950 border-l border-neutral-800 h-full flex flex-col justify-between overflow-y-auto"
+            className="w-full max-w-lg bg-neutral-950 border-l border-neutral-800 h-full flex flex-col justify-between overflow-y-auto overflow-x-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Drawer Header */}
@@ -3725,6 +3744,23 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     </div>
                   </div>
 
+                  {/* Boxtal Parcel Point Map Picker when relay delivery is selected and calculable */}
+                  {isRelaySelectionRequired && (
+                    <BoxtalRelayPicker
+                      customerCity={orderForm.city}
+                      selectedRelayPoint={selectedRelayPoint}
+                      onSelectRelayPoint={(point) => {
+                        setSelectedRelayPoint(point);
+                        if (point && orderError) setOrderError('');
+                      }}
+                      onAutoFillCustomerCity={(cityLabel) => {
+                        setOrderForm((prev) =>
+                          prev.city.trim() ? prev : { ...prev, city: cityLabel }
+                        );
+                      }}
+                    />
+                  )}
+
                   {/* Subtotal + Discount + Shipping + Total */}
                   <div className="p-4 rounded-2xl bg-neutral-900 border border-neutral-800 space-y-2">
                     <div className="flex items-center justify-between text-xs text-neutral-400">
@@ -3942,6 +3978,15 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       className="w-full bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400 resize-none"
                     />
 
+                    {isRelayMissing && (
+                      <div className="p-2.5 rounded-xl bg-amber-400/10 border border-amber-400/35 text-[11px] text-amber-200 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                        <span>
+                          Veuillez sélectionner votre Point Relais Mondial Relay ci-dessus pour valider la commande.
+                        </span>
+                      </div>
+                    )}
+
                     {canPayWithStripe ? (
                       <div className="space-y-2.5 pt-1">
                         <button
@@ -3950,6 +3995,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           disabled={
                             isOrdering ||
                             isRedirectingToStripe ||
+                            isRelayMissing ||
                             (deliveryMode === 'pickup' && isPickupImpossible)
                           }
                           className="w-full py-4 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-extrabold text-sm tracking-wide transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer"
@@ -3961,6 +4007,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             </>
                           ) : deliveryMode === 'pickup' && isPickupImpossible ? (
                             <span>Main propre impossible (hors MEL)</span>
+                          ) : isRelayMissing ? (
+                            <span>Choisir un Point Relais ci-dessus</span>
                           ) : (
                             <>
                               <CreditCard className="w-4 h-4 shrink-0" />
@@ -3979,6 +4027,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           disabled={
                             isOrdering ||
                             isRedirectingToStripe ||
+                            isRelayMissing ||
                             (deliveryMode === 'pickup' && isPickupImpossible)
                           }
                           className="w-full py-2.5 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-200 font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
@@ -3994,16 +4043,22 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     ) : (
                       <button
                         type="submit"
-                        disabled={isOrdering || (deliveryMode === 'pickup' && isPickupImpossible)}
+                        disabled={
+                          isOrdering ||
+                          isRelayMissing ||
+                          (deliveryMode === 'pickup' && isPickupImpossible)
+                        }
                         className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <Send className="w-4 h-4" />
                         <span>
                           {deliveryMode === 'pickup' && isPickupImpossible
                             ? 'Main propre impossible (hors MEL)'
-                            : isOrdering
-                              ? 'Envoi en cours...'
-                              : 'Envoyer ma commande'}
+                            : isRelayMissing
+                              ? 'Choisir un Point Relais ci-dessus'
+                              : isOrdering
+                                ? 'Envoi en cours...'
+                                : 'Envoyer ma commande'}
                         </span>
                       </button>
                     )}

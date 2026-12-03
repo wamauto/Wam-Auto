@@ -78,35 +78,55 @@ function loadCatalogPrices() {
 
 loadCatalogPrices();
 
-// In-memory rate limiter: max 10 checkout session creations per IP per 10 minutes
+// In-memory rate limiters
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 10;
 const checkoutRateLimits = new Map();
+const BOXTAL_RATE_LIMIT_MAX_REQUESTS = 30;
+const boxtalRateLimits = new Map();
 
-function isRateLimited(ip) {
+function checkRateLimit(rateMap, ip, maxRequests) {
   const now = Date.now();
-  // Periodic pruning when map grows
-  if (checkoutRateLimits.size > 1000) {
-    for (const [key, timestamps] of checkoutRateLimits.entries()) {
+  if (rateMap.size > 1000) {
+    for (const [key, timestamps] of rateMap.entries()) {
       const fresh = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
       if (fresh.length === 0) {
-        checkoutRateLimits.delete(key);
+        rateMap.delete(key);
       } else {
-        checkoutRateLimits.set(key, fresh);
+        rateMap.set(key, fresh);
       }
     }
   }
 
-  const existing = checkoutRateLimits.get(ip) || [];
+  const existing = rateMap.get(ip) || [];
   const recent = existing.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-  if (recent.length >= RATE_LIMIT_MAX_REQUESTS) {
-    checkoutRateLimits.set(ip, recent);
+  if (recent.length >= maxRequests) {
+    rateMap.set(ip, recent);
     return true;
   }
   recent.push(now);
-  checkoutRateLimits.set(ip, recent);
+  rateMap.set(ip, recent);
   return false;
 }
+
+function isRateLimited(ip) {
+  return checkRateLimit(checkoutRateLimits, ip, RATE_LIMIT_MAX_REQUESTS);
+}
+
+// Boxtal Parcel Point Map credentials & token cache (server-side only)
+const boxtalAccessKey =
+  typeof process.env.BOXTAL_MAP_ACCESS_KEY === 'string'
+    ? process.env.BOXTAL_MAP_ACCESS_KEY.trim()
+    : '';
+const boxtalSecretKey =
+  typeof process.env.BOXTAL_MAP_SECRET_KEY === 'string'
+    ? process.env.BOXTAL_MAP_SECRET_KEY.trim()
+    : '';
+const isBoxtalEnabled = Boolean(boxtalAccessKey && boxtalSecretKey);
+const BOXTAL_DEFAULT_TTL_MS = 30 * 60 * 1000;
+const BOXTAL_REFRESH_MARGIN_MS = 60 * 1000;
+let cachedBoxtalToken = null;
+let inFlightBoxtalTokenPromise = null;
 
 // Sodise product image proxy + disk cache (14-day TTL, max 6 MB, max 4 concurrent downloads)
 const IMAGE_CACHE_DIR = path.resolve(__dirname, 'image-cache');
@@ -484,6 +504,93 @@ app.get('/api/payment-status', (_req, res) => {
   res.status(200).json({ stripeEnabled: Boolean(stripe) });
 });
 
+// Public Boxtal map capability check (boolean only, no external call)
+app.get('/api/boxtal/status', (_req, res) => {
+  res.status(200).json({ enabled: isBoxtalEnabled });
+});
+
+// Short-lived Boxtal map access token (server caches until 60s before expiry, rate-limited 30 req / 10 min / IP)
+async function getBoxtalMapAccessToken() {
+  if (cachedBoxtalToken && Date.now() < cachedBoxtalToken.expiresAtMs) {
+    return cachedBoxtalToken.accessToken;
+  }
+  if (inFlightBoxtalTokenPromise) {
+    return inFlightBoxtalTokenPromise;
+  }
+
+  const basicAuth = Buffer.from(`${boxtalAccessKey}:${boxtalSecretKey}`).toString('base64');
+
+  inFlightBoxtalTokenPromise = (async () => {
+    const tokenRes = await fetchWithTimeout('https://api.boxtal.com/iam/account-app/token', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basicAuth}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: '{}',
+    });
+
+    if (!tokenRes.ok) {
+      throw new Error(`Boxtal IAM HTTP ${tokenRes.status}`);
+    }
+
+    const data = await tokenRes.json().catch(() => null);
+    const accessToken =
+      typeof data?.accessToken === 'string'
+        ? data.accessToken.trim()
+        : typeof data?.access_token === 'string'
+          ? data.access_token.trim()
+          : '';
+
+    if (!accessToken) {
+      throw new Error('Boxtal IAM response missing accessToken');
+    }
+
+    const rawExpires = Number(data?.expiresIn ?? data?.expires_in);
+    let ttlMs = BOXTAL_DEFAULT_TTL_MS;
+    if (Number.isFinite(rawExpires) && rawExpires > 0) {
+      ttlMs = rawExpires > 1e11 ? Math.max(0, rawExpires - Date.now()) : rawExpires * 1000;
+    }
+
+    const effectiveCacheMs = Math.max(0, ttlMs - BOXTAL_REFRESH_MARGIN_MS);
+    cachedBoxtalToken = {
+      accessToken,
+      expiresAtMs: Date.now() + effectiveCacheMs,
+    };
+
+    return accessToken;
+  })().finally(() => {
+    inFlightBoxtalTokenPromise = null;
+  });
+
+  return inFlightBoxtalTokenPromise;
+}
+
+app.get('/api/boxtal/map-token', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+
+  if (!isBoxtalEnabled) {
+    return res.status(503).json({ enabled: false });
+  }
+
+  const clientIp = String(req.ip || req.socket?.remoteAddress || 'unknown');
+  if (checkRateLimit(boxtalRateLimits, clientIp, BOXTAL_RATE_LIMIT_MAX_REQUESTS)) {
+    return res.status(429).json({
+      enabled: false,
+      error: 'Trop de requêtes carte. Merci de patienter quelques minutes avant de réessayer.',
+    });
+  }
+
+  try {
+    const accessToken = await getBoxtalMapAccessToken();
+    return res.status(200).json({ enabled: true, accessToken });
+  } catch (err) {
+    console.warn('[boxtal] Token retrieval failed:', err?.message || 'error');
+    return res.status(503).json({ enabled: false });
+  }
+});
+
 // Create Stripe Checkout Session using trusted server catalog prices
 app.post('/api/create-checkout-session', async (req, res) => {
   if (!stripe) {
@@ -509,7 +616,7 @@ app.post('/api/create-checkout-session', async (req, res) => {
   }
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const { items, deliveryMode, customer, gtaConsole, notes } = body;
+  const { items, deliveryMode, customer, gtaConsole, notes, relayPoint } = body;
 
   // Validate deliveryMode: only 'pickup' or 'relay' allowed for online payment
   if (deliveryMode !== 'pickup' && deliveryMode !== 'relay') {
@@ -517,6 +624,39 @@ app.post('/api/create-checkout-session', async (req, res) => {
       error:
         'Le paiement en ligne par carte est disponible uniquement pour la remise en main propre (MEL) ou le Point Relais.',
     });
+  }
+
+  let relayPointSummary = '';
+  if (deliveryMode === 'relay') {
+    if (!relayPoint || typeof relayPoint !== 'object') {
+      return res.status(400).json({
+        error: 'Veuillez sélectionner votre Point Relais Mondial Relay avant de payer.',
+      });
+    }
+    const cleanedRelay = {};
+    for (const key of ['code', 'name', 'address', 'zipCode', 'city']) {
+      const val = relayPoint[key];
+      if (val !== undefined && typeof val !== 'string') {
+        return res.status(400).json({ error: 'Format du Point Relais invalide.' });
+      }
+      const trimmed = typeof val === 'string' ? val.trim() : '';
+      if (trimmed.length > 200) {
+        return res.status(400).json({
+          error: 'Les champs du Point Relais ne doivent pas dépasser 200 caractères.',
+        });
+      }
+      cleanedRelay[key] = trimmed;
+    }
+    if (!cleanedRelay.name && !cleanedRelay.address && !cleanedRelay.code) {
+      return res.status(400).json({
+        error: 'Veuillez sélectionner ou indiquer un Point Relais Mondial Relay.',
+      });
+    }
+    const cpCity = [cleanedRelay.zipCode, cleanedRelay.city].filter(Boolean).join(' ');
+    relayPointSummary = [cleanedRelay.code, cleanedRelay.name, cleanedRelay.address, cpCity]
+      .filter(Boolean)
+      .join(' – ')
+      .slice(0, 450);
   }
 
   // Validate items array
@@ -685,6 +825,7 @@ app.post('/api/create-checkout-session', async (req, res) => {
       phone_number_collection: { enabled: true },
       metadata: {
         deliveryMode,
+        relayPoint: relayPointSummary,
         gtaGift: gtaUnlocked ? 'oui' : 'non',
         gtaConsole: chosenConsole,
         customerName: fullName.slice(0, 450),
@@ -726,6 +867,10 @@ app.get('/api/checkout-session/:id', async (req, res) => {
       status: session.status,
       amount_total: session.amount_total,
       customer_email: session.customer_details?.email || session.customer_email || null,
+      delivery_mode: session.metadata?.deliveryMode || null,
+      relay_point: session.metadata?.relayPoint || null,
+      gta_gift:
+        session.metadata?.gtaGift === 'oui' ? session.metadata?.gtaConsole || 'oui' : null,
     });
   } catch (err) {
     console.error('Stripe session lookup failed:', err?.type || 'error', err?.message || '');

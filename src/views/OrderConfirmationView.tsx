@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PageView } from '../types';
 import { COMPANY_INFO } from '../data/servicesData';
 import { trackEvent } from '../utils/analytics';
-import { CheckCircle2, Phone, ShoppingBag, ArrowLeft, Loader2, Info } from 'lucide-react';
+import { CheckCircle2, Phone, ShoppingBag, ArrowLeft, Loader2, Info, MapPin, Truck } from 'lucide-react';
 
 interface OrderConfirmationViewProps {
   onNavigate: (page: PageView) => void;
@@ -13,6 +13,9 @@ interface SessionLookupResponse {
   status?: string;
   amount_total?: number | null;
   customer_email?: string | null;
+  delivery_mode?: string | null;
+  relay_point?: string | null;
+  gta_gift?: string | null;
   error?: string;
 }
 
@@ -115,6 +118,40 @@ export const OrderConfirmationView: React.FC<OrderConfirmationViewProps> = ({
                   Un justificatif de paiement a été envoyé à{' '}
                   <strong className="text-neutral-200">{sessionData.customer_email}</strong>.
                 </p>
+              )}
+
+              {(sessionData?.delivery_mode || sessionData?.relay_point || sessionData?.gta_gift) && (
+                <div className="mt-4 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 text-left space-y-2 max-w-md mx-auto">
+                  {sessionData?.delivery_mode && (
+                    <p className="text-xs text-neutral-300 flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-amber-400 shrink-0" />
+                      <span>
+                        Livraison :{' '}
+                        <strong className="text-white">
+                          {sessionData.delivery_mode === 'relay'
+                            ? 'Point Relais · Mondial Relay'
+                            : sessionData.delivery_mode === 'pickup'
+                              ? 'Main propre (Métropole Lilloise)'
+                              : sessionData.delivery_mode}
+                        </strong>
+                      </span>
+                    </p>
+                  )}
+                  {sessionData?.relay_point && (
+                    <p className="text-xs text-emerald-300 flex items-start gap-2">
+                      <MapPin className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="block text-emerald-200">Point Relais choisi :</strong>
+                        <span className="text-neutral-200">{sessionData.relay_point}</span>
+                      </span>
+                    </p>
+                  )}
+                  {sessionData?.gta_gift && (
+                    <p className="text-xs text-purple-200 font-semibold">
+                      🎮 Cadeau inclus : GTA 6 offert ({sessionData.gta_gift})
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </>
