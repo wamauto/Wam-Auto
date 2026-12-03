@@ -165,6 +165,98 @@ async function fetchWithTimeout(url, options = {}) {
   }
 }
 
+const PLACEHOLDER_SVG_FALLBACK =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#f3f4f6"/><text x="200" y="155" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#4b5563">Photo bientôt disponible</text></svg>';
+
+function getPlaceholderSvgBuffer() {
+  const candidates = [
+    path.join(__dirname, 'public', 'img', 'placeholder.svg'),
+    path.join(__dirname, 'dist', 'img', 'placeholder.svg'),
+  ];
+  for (const filePath of candidates) {
+    try {
+      if (fs.existsSync(filePath)) {
+        return fs.readFileSync(filePath);
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return Buffer.from(PLACEHOLDER_SVG_FALLBACK, 'utf8');
+}
+
+function sendPlaceholderSvg(res) {
+  const svgBuf = getPlaceholderSvgBuffer();
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).send(svgBuf);
+}
+
+function detectImageContentType(buffer, fallbackType = 'image/jpeg') {
+  if (Buffer.isBuffer(buffer) && buffer.byteLength >= 12) {
+    // PNG: 89 50 4E 47 0D 0A 1A 0A
+    if (
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47 &&
+      buffer[4] === 0x0d &&
+      buffer[5] === 0x0a &&
+      buffer[6] === 0x1a &&
+      buffer[7] === 0x0a
+    ) {
+      return 'image/png';
+    }
+    // JPEG: FF D8 FF
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+      return 'image/jpeg';
+    }
+    // WEBP: RIFF....WEBP
+    if (
+      buffer[0] === 0x52 &&
+      buffer[1] === 0x49 &&
+      buffer[2] === 0x46 &&
+      buffer[3] === 0x46 &&
+      buffer[8] === 0x57 &&
+      buffer[9] === 0x45 &&
+      buffer[10] === 0x42 &&
+      buffer[11] === 0x50
+    ) {
+      return 'image/webp';
+    }
+    // GIF: GIF87a / GIF89a
+    if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) {
+      return 'image/gif';
+    }
+  }
+  const normalized = String(fallbackType || '').split(';')[0].trim().toLowerCase();
+  if (
+    normalized === 'image/jpeg' ||
+    normalized === 'image/png' ||
+    normalized === 'image/webp' ||
+    normalized === 'image/gif'
+  ) {
+    return normalized;
+  }
+  return 'image/jpeg';
+}
+
+async function detectCachedImageContentType(filePath) {
+  let handle;
+  try {
+    handle = await fs.promises.open(filePath, 'r');
+    const head = Buffer.alloc(12);
+    const { bytesRead } = await handle.read(head, 0, 12, 0);
+    return detectImageContentType(head.subarray(0, bytesRead));
+  } catch {
+    return 'image/jpeg';
+  } finally {
+    if (handle) {
+      await handle.close().catch(() => {});
+    }
+  }
+}
+
 async function downloadAndCacheSodiseImage(ref, cachePath) {
   if (inFlightImageFetches.has(ref)) {
     return inFlightImageFetches.get(ref);
@@ -199,9 +291,9 @@ async function downloadAndCacheSodiseImage(ref, cachePath) {
       throw new Error(`Image HTTP ${imgRes.status}`);
     }
 
-    const contentType = String(imgRes.headers.get('content-type') || '').toLowerCase();
-    if (!contentType.startsWith('image/')) {
-      throw new Error(`Unexpected content-type: ${contentType || 'missing'}`);
+    const rawContentType = String(imgRes.headers.get('content-type') || '').toLowerCase();
+    if (!rawContentType.startsWith('image/')) {
+      throw new Error(`Unexpected content-type: ${rawContentType || 'missing'}`);
     }
 
     const contentLengthHeader = Number(imgRes.headers.get('content-length') || 0);
@@ -215,10 +307,11 @@ async function downloadAndCacheSodiseImage(ref, cachePath) {
       throw new Error(`Invalid image size (${buffer.byteLength} bytes)`);
     }
 
+    const detectedType = detectImageContentType(buffer, rawContentType);
     const tmpPath = `${cachePath}.${process.pid}.${Date.now()}.tmp`;
     await fs.promises.writeFile(tmpPath, buffer);
     await fs.promises.rename(tmpPath, cachePath);
-    return buffer;
+    return { buffer, contentType: detectedType };
   }).finally(() => {
     inFlightImageFetches.delete(ref);
   });
@@ -227,15 +320,15 @@ async function downloadAndCacheSodiseImage(ref, cachePath) {
   return job;
 }
 
-app.get('/img/p/:ref.jpg', async (req, res) => {
+app.get('/api/img/:ref', async (req, res) => {
   const ref = typeof req.params.ref === 'string' ? req.params.ref.trim() : '';
   if (!SODISE_REF_REGEX.test(ref) || ref.includes('..')) {
-    return res.redirect(302, '/img/placeholder.svg');
+    return sendPlaceholderSvg(res);
   }
 
   const cachePath = path.resolve(IMAGE_CACHE_DIR, `${ref}.jpg`);
   if (!cachePath.startsWith(IMAGE_CACHE_DIR + path.sep)) {
-    return res.redirect(302, '/img/placeholder.svg');
+    return sendPlaceholderSvg(res);
   }
 
   let hasStaleCache = false;
@@ -245,7 +338,8 @@ app.get('/img/p/:ref.jpg', async (req, res) => {
       hasStaleCache = true;
       const ageMs = Date.now() - stat.mtimeMs;
       if (ageMs < IMAGE_CACHE_MAX_AGE_MS) {
-        res.setHeader('Content-Type', 'image/jpeg');
+        const mimeType = await detectCachedImageContentType(cachePath);
+        res.setHeader('Content-Type', mimeType);
         res.setHeader('Cache-Control', 'public, max-age=604800');
         return res.sendFile(cachePath);
       }
@@ -255,27 +349,126 @@ app.get('/img/p/:ref.jpg', async (req, res) => {
   }
 
   try {
-    const buffer = await downloadAndCacheSodiseImage(ref, cachePath);
-    res.setHeader('Content-Type', 'image/jpeg');
+    const { buffer, contentType } = await downloadAndCacheSodiseImage(ref, cachePath);
+    res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', 'public, max-age=604800');
     return res.status(200).send(buffer);
   } catch (err) {
     console.warn(`[img-cache] Failed for ref ${ref}: ${err?.message || err}`);
     if (hasStaleCache) {
-      res.setHeader('Content-Type', 'image/jpeg');
+      const mimeType = await detectCachedImageContentType(cachePath);
+      res.setHeader('Content-Type', mimeType);
       res.setHeader('Cache-Control', 'public, max-age=604800');
       return res.sendFile(cachePath, (sendErr) => {
         if (sendErr && !res.headersSent) {
-          res.redirect(302, '/img/placeholder.svg');
+          sendPlaceholderSvg(res);
         }
       });
     }
-    return res.redirect(302, '/img/placeholder.svg');
+    return sendPlaceholderSvg(res);
   }
 });
 
+app.get('/api/img/*', (_req, res) => {
+  return sendPlaceholderSvg(res);
+});
+
+app.get('/api/img-debug/:ref', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const ref = typeof req.params.ref === 'string' ? req.params.ref.trim() : '';
+  const result = {
+    ref,
+    cache: 'miss',
+    sodiseStatus: null,
+    foundPath: null,
+    imageStatus: null,
+    contentType: null,
+    bytes: 0,
+    error: null,
+  };
+
+  if (!SODISE_REF_REGEX.test(ref) || ref.includes('..')) {
+    result.error = 'Invalid ref format';
+    return res.status(400).json(result);
+  }
+
+  const cachePath = path.resolve(IMAGE_CACHE_DIR, `${ref}.jpg`);
+  if (cachePath.startsWith(IMAGE_CACHE_DIR + path.sep)) {
+    try {
+      const stat = await fs.promises.stat(cachePath);
+      if (stat.isFile() && stat.size > 0 && Date.now() - stat.mtimeMs < IMAGE_CACHE_MAX_AGE_MS) {
+        result.cache = 'hit';
+      }
+    } catch {
+      // Cache miss
+    }
+  }
+
+  try {
+    const searchUrl = `https://www.sodise.com/search/${encodeURIComponent(ref)}`;
+    const searchRes = await fetchWithTimeout(searchUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; WAMAutoBot/1.0)',
+        'Accept-Language': 'fr-FR',
+      },
+    });
+    result.sodiseStatus = searchRes.status;
+    if (!searchRes.ok) {
+      result.error = `Search HTTP ${searchRes.status}`;
+      return res.status(200).json(result);
+    }
+
+    const html = await searchRes.text();
+    const match = html.match(SODISE_IMG_PATH_REGEX);
+    if (!match || !match[1]) {
+      result.error = 'No image path found in search HTML';
+      return res.status(200).json(result);
+    }
+    result.foundPath = match[1];
+
+    const imgUrl = `https://www.sodise.com/media/cache/resolve/sylius_shop_product_original/${match[1]}`;
+    const imgRes = await fetchWithTimeout(imgUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; WAMAutoBot/1.0)',
+        'Accept-Language': 'fr-FR',
+      },
+    });
+    result.imageStatus = imgRes.status;
+    result.contentType = imgRes.headers.get('content-type') || null;
+
+    if (!imgRes.ok) {
+      result.error = `Image HTTP ${imgRes.status}`;
+      return res.status(200).json(result);
+    }
+
+    const contentLengthHeader = Number(imgRes.headers.get('content-length') || 0);
+    if (Number.isFinite(contentLengthHeader) && contentLengthHeader > IMAGE_CACHE_MAX_BYTES) {
+      result.error = `Image content-length exceeds 6 MB (${contentLengthHeader})`;
+      return res.status(200).json(result);
+    }
+
+    const arrayBuf = await imgRes.arrayBuffer();
+    result.bytes = arrayBuf.byteLength;
+    if (result.bytes > IMAGE_CACHE_MAX_BYTES) {
+      result.error = `Image size exceeds 6 MB (${result.bytes} bytes)`;
+    }
+  } catch (err) {
+    result.error = String(err?.message || err || 'Unknown error').slice(0, 200);
+  }
+
+  return res.status(200).json(result);
+});
+
+app.get('/img/p/:ref.jpg', (req, res) => {
+  const ref = typeof req.params.ref === 'string' ? req.params.ref.trim() : '';
+  if (!SODISE_REF_REGEX.test(ref) || ref.includes('..')) {
+    return sendPlaceholderSvg(res);
+  }
+  return res.redirect(301, `/api/img/${encodeURIComponent(ref)}`);
+});
+
 app.get('/img/p/*', (_req, res) => {
-  return res.redirect(302, '/img/placeholder.svg');
+  return sendPlaceholderSvg(res);
 });
 
 // Serve static assets from dist

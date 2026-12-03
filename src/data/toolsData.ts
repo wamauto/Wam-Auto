@@ -1047,7 +1047,7 @@ const enrichWithSodiseImage = (product: ToolProduct): ToolProduct => {
   const refKey = extractProductRef(product.sku);
   if (!SODISE_IMAGES[refKey]) return product;
 
-  const imageUrl = `/img/p/${refKey}.jpg`;
+  const imageUrl = `/api/img/${refKey}`;
   return {
     ...product,
     image: imageUrl,
@@ -1112,7 +1112,7 @@ export const getPackComponentItems = (pack: ToolProduct): PackComponentVisualIte
 
   for (const ref of refs) {
     const catalogItem = SINGLE_PRODUCT_BY_REF.get(ref);
-    const sodiseUrl = SODISE_IMAGES[ref] ? `/img/p/${ref}.jpg` : '';
+    const sodiseUrl = SODISE_IMAGES[ref] ? `/api/img/${ref}` : '';
     const isNightGarage =
       pack.id === 'pack-night-garage-essentiel-wam' ||
       pack.id === 'pack-night-garage-wam' ||
