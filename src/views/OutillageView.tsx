@@ -497,9 +497,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     relayShippingCost,
     homeShippingCost,
     heavyShippingCost,
+    heavyParcelCount,
+    heavyPerParcelPackedWeightKg,
     qualifiesFreeRelay,
     remainingForFreeRelay,
   } = cartShipping;
+
+  const heavyDeliveryLabel = `Livraison domicile transporteur – ${heavyParcelCount} colis (${formatWeightKg(totalPackedWeightKg ?? 0)})`;
 
   useEffect(() => {
     if (isHeavyParcel) {
@@ -646,7 +650,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       deliveryMode === 'pickup'
         ? 'Remise en main propre (Métropole Lilloise — 0 €)'
         : deliveryMode === 'heavy'
-          ? `Livraison à domicile par transporteur (Boxtal) (${
+          ? `${heavyDeliveryLabel} (${
               heavyShippingCost !== null ? formatEuro(heavyShippingCost) : 'Sur devis'
             })`
           : deliveryMode === 'relay'
@@ -749,7 +753,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
     if (!canPayWithStripe) {
       setOrderError(
-        'Le paiement en ligne par carte est disponible pour le Point Relais (≤ 30 kg), la livraison à domicile par transporteur (> 30 à 98 kg) ou la remise en main propre.'
+        'Le paiement en ligne par carte est disponible pour le Point Relais (≤ 30 kg), la livraison à domicile par transporteur (> 30 kg emballés, hors palette) ou la remise en main propre.'
       );
       return;
     }
@@ -1058,7 +1062,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
         const displayedWeightKg = activeVariant?.weightKg ?? routeProduct.weightKg;
         const computedShipping =
           displayedWeightKg !== undefined
-            ? calculateShippingFromProductWeight(displayedWeightKg)
+            ? calculateShippingFromProductWeight(displayedWeightKg, Boolean(routeProduct.isPack))
             : null;
         const pageRelayPrice = computedShipping
           ? computedShipping.relayPrice
@@ -1070,7 +1074,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
           ? computedShipping.isPallet
             ? PALLET_SHIPPING_NOTE
             : computedShipping.isHeavyParcel
-              ? 'Transporteur Boxtal'
+              ? (computedShipping.parcelCount ?? 1) > 1
+                ? 'Livraison à domicile en plusieurs colis (transporteur)'
+                : 'Livraison à domicile par transporteur (Boxtal)'
               : undefined
           : routeProduct.shippingNote;
         const modulesList = activeVariant?.moduleDetails ?? routeProduct.moduleDetails;
@@ -1612,7 +1618,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         )}
                         {pageHomePrice !== undefined && (
                           <span>
-                            {' · '}Domicile :{' '}
+                            {' · '}
+                            {computedShipping?.isHeavyParcel && (computedShipping.parcelCount ?? 1) > 1
+                              ? `Domicile (${computedShipping.parcelCount} colis)`
+                              : 'Domicile'}{' '}
+                            :{' '}
                             <strong
                               className={isNightGarageRoute ? 'text-[#ff6ec7]' : 'text-amber-300'}
                             >
@@ -1673,7 +1683,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       const variantWeight = activeVariant?.weightKg ?? routeProduct.weightKg;
                       const variantShipping =
                         variantWeight !== undefined
-                          ? calculateShippingFromProductWeight(variantWeight)
+                          ? calculateShippingFromProductWeight(variantWeight, Boolean(routeProduct.isPack))
                           : null;
                       const itemToCart: ToolProduct = activeVariant
                         ? {
@@ -2658,7 +2668,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           {(() => {
                             const cardWeightShipping =
                               typeof product.weightKg === 'number' && product.weightKg > 0
-                                ? calculateShippingFromProductWeight(product.weightKg)
+                                ? calculateShippingFromProductWeight(product.weightKg, Boolean(product.isPack))
                                 : null;
                             const cardRelayPrice = cardWeightShipping
                               ? cardWeightShipping.relayPrice
@@ -2711,7 +2721,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                   </>
                                 ) : cardWeightShipping?.isHeavyParcel && cardHomePrice !== undefined ? (
                                   <span>
-                                    Transporteur domicile (Boxtal) :{' '}
+                                    {(cardWeightShipping.parcelCount ?? 1) > 1
+                                      ? `Livraison à domicile en plusieurs colis (transporteur) · ${cardWeightShipping.parcelCount} colis`
+                                      : 'Transporteur domicile (Boxtal)'}{' '}
+                                    :{' '}
                                     <strong className="text-neutral-200 tabular-nums">
                                       {formatEuro(cardHomePrice)}
                                     </strong>
@@ -3297,7 +3310,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         const displayedWeightKg = activeVariant?.weightKg ?? activeProduct.weightKg;
                         const computedShipping =
                           displayedWeightKg !== undefined
-                            ? calculateShippingFromProductWeight(displayedWeightKg)
+                            ? calculateShippingFromProductWeight(displayedWeightKg, Boolean(activeProduct.isPack))
                             : null;
                         const modalRelayPrice = computedShipping
                           ? computedShipping.relayPrice
@@ -3309,7 +3322,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           ? computedShipping.isPallet
                             ? PALLET_SHIPPING_NOTE
                             : computedShipping.isHeavyParcel
-                              ? 'Transporteur Boxtal'
+                              ? (computedShipping.parcelCount ?? 1) > 1
+                                ? 'Livraison à domicile en plusieurs colis (transporteur)'
+                                : 'Livraison à domicile par transporteur (Boxtal)'
                               : undefined
                           : activeProduct.shippingNote;
 
@@ -3415,7 +3430,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                   )}
                                   {modalHomePrice !== undefined && (
                                     <span>
-                                      {' · '}À domicile :{' '}
+                                      {' · '}
+                                      {computedShipping?.isHeavyParcel && (computedShipping.parcelCount ?? 1) > 1
+                                        ? `Domicile (${computedShipping.parcelCount} colis)`
+                                        : 'À domicile'}{' '}
+                                      :{' '}
                                       <strong
                                         className={`tabular-nums ${
                                           isNightGarageModal ? 'text-[#ff6ec7]' : 'text-amber-300'
@@ -3481,7 +3500,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           const variantWeight = activeVariant?.weightKg ?? activeProduct.weightKg;
                           const variantShipping =
                             variantWeight !== undefined
-                              ? calculateShippingFromProductWeight(variantWeight)
+                              ? calculateShippingFromProductWeight(variantWeight, Boolean(activeProduct.isPack))
                               : null;
                           const itemToCart: ToolProduct = activeVariant
                             ? {
@@ -3691,21 +3710,23 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       />
                       {isHeavyParcel ? (
                         <p className="text-neutral-200 leading-snug">
-                          Colis lourd (~
-                          <strong className="text-white">
-                            {formatWeightKg(totalPackedWeightKg ?? 0)}
-                          </strong>{' '}
-                          emballé) : livraison à domicile par transporteur (Boxtal) à{' '}
+                          <strong className="text-white">{heavyDeliveryLabel}</strong> :{' '}
                           <strong className="text-amber-300 tabular-nums">
                             {formatEuro(heavyShippingCost ?? 0)}
                           </strong>
-                          . <span className="text-neutral-400">{PALLET_SHIPPING_NOTE}.</span>
+                          {heavyParcelCount > 1 && heavyPerParcelPackedWeightKg !== null && (
+                            <span className="text-neutral-400">
+                              {' '}
+                              ({heavyParcelCount} colis de ~{formatWeightKg(heavyPerParcelPackedWeightKg)} · tranche {cartTierLabel})
+                            </span>
+                          )}
+                          .
                         </p>
                       ) : rawRelayShippingCost === null ? (
                         <p className="text-neutral-300 leading-snug">
                           <strong className="text-white">Livraison sur palette, devis sous 24 h</strong>{' '}
                           ({totalPackedWeightKg !== null && totalPackedWeightKg > HEAVY_PARCEL_MAX_WEIGHT_KG
-                            ? `poids total emballé ~${formatWeightKg(totalPackedWeightKg)} · `
+                            ? `article indivisible > 98 kg · total emballé ~${formatWeightKg(totalPackedWeightKg)} · `
                             : ''}
                           {PALLET_SHIPPING_NOTE}). Le retrait sur place (MEL) reste payable en ligne.
                         </p>
@@ -3739,7 +3760,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       <p className="text-[11px] text-neutral-400">
                         Poids panier : <strong className="text-neutral-200">{formatWeightKg(totalProductWeightKg)}</strong>{' '}
                         · ~<strong className="text-neutral-200">{formatWeightKg(totalPackedWeightKg)}</strong> emballé (+10 %
-                        {cartTierLabel ? ` · tranche ${cartTierLabel}` : isCartPallet ? ' · > 98 kg palette' : ''})
+                        {isHeavyParcel && heavyParcelCount > 1
+                          ? ` · ${heavyParcelCount} colis de ~${formatWeightKg(heavyPerParcelPackedWeightKg ?? 0)} · tranche ${cartTierLabel}`
+                          : cartTierLabel
+                            ? ` · tranche ${cartTierLabel}`
+                            : isCartPallet
+                              ? ' · palette (article > 98 kg)'
+                              : ''})
                       </p>
                     )}
                   </div>
@@ -3814,10 +3841,12 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         >
                           <div>
                             <strong className="block text-white">
-                              Livraison à domicile par transporteur (Boxtal)
+                              {heavyDeliveryLabel}
                             </strong>
                             <span className="text-[11px] text-neutral-400">
-                              Colis lourd &gt; 30 à 98 kg emballés · payable en ligne
+                              {heavyParcelCount > 1 && heavyPerParcelPackedWeightKg !== null
+                                ? `${heavyParcelCount} colis de ~${formatWeightKg(heavyPerParcelPackedWeightKg)} · tranche ${cartTierLabel} · payable en ligne`
+                                : 'Transporteur Boxtal · colis > 30 kg emballés · payable en ligne'}
                             </span>
                           </div>
                           <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
@@ -3927,19 +3956,17 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         </span>
                       </div>
                     )}
-                    <div className="flex items-center justify-between text-xs text-neutral-400">
+                    <div className="flex items-center justify-between gap-2 text-xs text-neutral-400">
                       <span>
-                        Livraison (
                         {deliveryMode === 'pickup'
-                          ? 'Main propre MEL'
+                          ? 'Livraison (Main propre MEL)'
                           : deliveryMode === 'heavy'
-                            ? 'Transporteur Boxtal'
+                            ? heavyDeliveryLabel
                             : deliveryMode === 'relay'
-                              ? 'Mondial Relay'
+                              ? 'Livraison (Mondial Relay)'
                               : isCartPallet
-                                ? 'Palette · devis sous 24 h'
-                                : 'Domicile'}
-                        )
+                                ? 'Livraison (Palette · devis sous 24 h)'
+                                : 'Livraison (Domicile)'}
                       </span>
                       <span
                         className={`font-mono tabular-nums ${
@@ -4093,7 +4120,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                 onClick={() => setDeliveryMode('heavy')}
                                 className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
                               >
-                                Transporteur Boxtal ({formatEuro(heavyShippingCost ?? 0)})
+                                Transporteur – {heavyParcelCount} colis ({formatEuro(heavyShippingCost ?? 0)})
                               </button>
                             ) : isCartPallet ? (
                               <button

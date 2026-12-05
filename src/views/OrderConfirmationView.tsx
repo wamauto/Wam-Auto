@@ -14,6 +14,8 @@ interface SessionLookupResponse {
   amount_total?: number | null;
   customer_email?: string | null;
   delivery_mode?: string | null;
+  parcel_count?: number | null;
+  packed_weight_kg?: number | null;
   relay_point?: string | null;
   gta_gift?: string | null;
   error?: string;
@@ -131,7 +133,9 @@ export const OrderConfirmationView: React.FC<OrderConfirmationViewProps> = ({
                           {sessionData.delivery_mode === 'relay'
                             ? 'Point Relais · Mondial Relay'
                             : sessionData.delivery_mode === 'heavy'
-                              ? 'Livraison à domicile par transporteur'
+                              ? sessionData.parcel_count && sessionData.packed_weight_kg
+                                ? `Livraison domicile transporteur – ${sessionData.parcel_count} colis (${sessionData.packed_weight_kg.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kg)`
+                                : 'Livraison à domicile par transporteur'
                               : sessionData.delivery_mode === 'pickup'
                                 ? 'Main propre (Métropole Lilloise)'
                                 : sessionData.delivery_mode}

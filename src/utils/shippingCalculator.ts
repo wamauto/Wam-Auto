@@ -40,11 +40,20 @@ export const HEAVY_PARCEL_TIERS: HeavyShippingTier[] = [
   { minExclusiveKg: 70, maxKg: 98, label: '70 – 98 kg', price: 89.9 },
 ];
 
+export interface MultiHeavyParcelResult {
+  parcelCount: number;
+  perParcelPackedWeightKg: number;
+  tier: HeavyShippingTier;
+  totalPrice: number;
+}
+
 export interface ParcelCalculationResult {
   productWeightKg: number;
   packedWeightKg: number;
   isHeavyParcel: boolean;
   isPallet: boolean;
+  parcelCount: number;
+  perParcelPackedWeightKg?: number;
   tierLabel?: string;
   relayPrice?: number;
   homePrice?: number;
@@ -97,8 +106,31 @@ export function calculateHeavyShippingFromPackedWeight(
   return null;
 }
 
+export function calculateMultiHeavyShippingFromPackedWeight(
+  totalPackedKg: number
+): MultiHeavyParcelResult | null {
+  const roundedPacked = roundWeightKg(totalPackedKg);
+  if (roundedPacked <= PARCEL_MAX_WEIGHT_KG) {
+    return null;
+  }
+  const parcelCount = Math.ceil(roundedPacked / HEAVY_PARCEL_MAX_WEIGHT_KG);
+  const perParcelPackedWeightKg = roundWeightKg(roundedPacked / parcelCount);
+  const tier = calculateHeavyShippingFromPackedWeight(perParcelPackedWeightKg);
+  if (!tier) {
+    return null;
+  }
+  const totalPrice = Math.round(parcelCount * tier.price * 100) / 100;
+  return {
+    parcelCount,
+    perParcelPackedWeightKg,
+    tier,
+    totalPrice,
+  };
+}
+
 export function calculateShippingFromProductWeight(
-  productWeightKg: number
+  productWeightKg: number,
+  isPack = false
 ): ParcelCalculationResult {
   const packedWeightKg = roundWeightKg(productWeightKg * PACKAGING_MULTIPLIER);
   const tier = calculateShippingFromPackedWeight(packedWeightKg);
@@ -109,6 +141,8 @@ export function calculateShippingFromProductWeight(
       packedWeightKg,
       isHeavyParcel: false,
       isPallet: false,
+      parcelCount: 1,
+      perParcelPackedWeightKg: packedWeightKg,
       tierLabel: tier.label,
       relayPrice: tier.relayPrice,
       homePrice: tier.homePrice,
@@ -120,19 +154,29 @@ export function calculateShippingFromProductWeight(
     };
   }
 
-  const heavyTier = calculateHeavyShippingFromPackedWeight(packedWeightKg);
-  if (heavyTier) {
-    return {
-      productWeightKg: roundWeightKg(productWeightKg),
-      packedWeightKg,
-      isHeavyParcel: true,
-      isPallet: false,
-      tierLabel: heavyTier.label,
-      homePrice: heavyTier.price,
-      shippingNote: `Domicile par transporteur (Boxtal) ${heavyTier.price.toLocaleString('fr-FR', {
-        minimumFractionDigits: 2,
-      })} € (poids emballé ~${formatWeightKg(packedWeightKg)})`,
-    };
+  if (isPack || packedWeightKg <= HEAVY_PARCEL_MAX_WEIGHT_KG) {
+    const multi = calculateMultiHeavyShippingFromPackedWeight(packedWeightKg);
+    if (multi) {
+      return {
+        productWeightKg: roundWeightKg(productWeightKg),
+        packedWeightKg,
+        isHeavyParcel: true,
+        isPallet: false,
+        parcelCount: multi.parcelCount,
+        perParcelPackedWeightKg: multi.perParcelPackedWeightKg,
+        tierLabel: multi.tier.label,
+        homePrice: multi.totalPrice,
+        shippingNote:
+          multi.parcelCount > 1
+            ? `Livraison à domicile en plusieurs colis (transporteur) · ${multi.parcelCount} colis (~${formatWeightKg(multi.perParcelPackedWeightKg)}/colis) : ${multi.totalPrice.toLocaleString(
+                'fr-FR',
+                { minimumFractionDigits: 2 }
+              )} €`
+            : `Domicile par transporteur (Boxtal) ${multi.totalPrice.toLocaleString('fr-FR', {
+                minimumFractionDigits: 2,
+              })} € (poids emballé ~${formatWeightKg(packedWeightKg)})`,
+      };
+    }
   }
 
   return {
@@ -140,6 +184,7 @@ export function calculateShippingFromProductWeight(
     packedWeightKg,
     isHeavyParcel: false,
     isPallet: true,
+    parcelCount: 0,
     shippingNote: PALLET_SHIPPING_NOTE,
   };
 }
@@ -154,6 +199,8 @@ export interface CartShippingResult {
   relayShippingCost: number | null;
   homeShippingCost: number | null;
   heavyShippingCost: number | null;
+  heavyParcelCount: number;
+  heavyPerParcelPackedWeightKg: number | null;
   qualifiesFreeRelay: boolean;
   remainingForFreeRelay: number;
 }
@@ -178,6 +225,8 @@ export function calculateCartShipping(
       relayShippingCost: null,
       homeShippingCost: null,
       heavyShippingCost: null,
+      heavyParcelCount: 0,
+      heavyPerParcelPackedWeightKg: null,
       qualifiesFreeRelay: false,
       remainingForFreeRelay,
     };
@@ -186,6 +235,43 @@ export function calculateCartShipping(
   const allHaveWeight = cart.every(
     (item) => typeof item.product.weightKg === 'number' && item.product.weightKg > 0
   );
+
+  // An indivisible non-pack item whose single packed weight exceeds 98 kg forces pallet delivery
+  const hasIndivisiblePalletItem = cart.some(
+    (item) =>
+      !item.product.isPack &&
+      typeof item.product.weightKg === 'number' &&
+      item.product.weightKg > 0 &&
+      roundWeightKg(item.product.weightKg * PACKAGING_MULTIPLIER) >
+        HEAVY_PARCEL_MAX_WEIGHT_KG
+  );
+
+  if (hasIndivisiblePalletItem) {
+    const totalProductWeightKg = allHaveWeight
+      ? roundWeightKg(
+          cart.reduce((sum, item) => sum + (item.product.weightKg as number) * item.quantity, 0)
+        )
+      : null;
+    const totalPackedWeightKg =
+      totalProductWeightKg !== null
+        ? roundWeightKg(totalProductWeightKg * PACKAGING_MULTIPLIER)
+        : null;
+
+    return {
+      totalProductWeightKg,
+      totalPackedWeightKg,
+      isHeavyParcel: false,
+      isPallet: true,
+      rawRelayShippingCost: null,
+      relayShippingCost: null,
+      homeShippingCost: null,
+      heavyShippingCost: null,
+      heavyParcelCount: 0,
+      heavyPerParcelPackedWeightKg: null,
+      qualifiesFreeRelay: false,
+      remainingForFreeRelay,
+    };
+  }
 
   // Known weight always takes precedence over any static shippingNote mentioning "palette"
   if (allHaveWeight) {
@@ -207,23 +293,27 @@ export function calculateCartShipping(
         relayShippingCost: qualifiesFreeRelay ? 0 : tier.relayPrice,
         homeShippingCost: tier.homePrice,
         heavyShippingCost: null,
+        heavyParcelCount: 1,
+        heavyPerParcelPackedWeightKg: totalPackedWeightKg,
         qualifiesFreeRelay,
         remainingForFreeRelay,
       };
     }
 
-    const heavyTier = calculateHeavyShippingFromPackedWeight(totalPackedWeightKg);
-    if (heavyTier) {
+    const multiHeavy = calculateMultiHeavyShippingFromPackedWeight(totalPackedWeightKg);
+    if (multiHeavy) {
       return {
         totalProductWeightKg,
         totalPackedWeightKg,
         isHeavyParcel: true,
         isPallet: false,
-        tierLabel: heavyTier.label,
+        tierLabel: multiHeavy.tier.label,
         rawRelayShippingCost: null,
         relayShippingCost: null,
         homeShippingCost: null,
-        heavyShippingCost: heavyTier.price,
+        heavyShippingCost: multiHeavy.totalPrice,
+        heavyParcelCount: multiHeavy.parcelCount,
+        heavyPerParcelPackedWeightKg: multiHeavy.perParcelPackedWeightKg,
         qualifiesFreeRelay: false,
         remainingForFreeRelay,
       };
@@ -238,6 +328,8 @@ export function calculateCartShipping(
       relayShippingCost: null,
       homeShippingCost: null,
       heavyShippingCost: null,
+      heavyParcelCount: 0,
+      heavyPerParcelPackedWeightKg: null,
       qualifiesFreeRelay: false,
       remainingForFreeRelay,
     };
@@ -262,6 +354,8 @@ export function calculateCartShipping(
       relayShippingCost: null,
       homeShippingCost: null,
       heavyShippingCost: null,
+      heavyParcelCount: 0,
+      heavyPerParcelPackedWeightKg: null,
       qualifiesFreeRelay: false,
       remainingForFreeRelay,
     };
@@ -288,6 +382,8 @@ export function calculateCartShipping(
       rawRelayShippingCost === null ? null : qualifiesFreeRelay ? 0 : rawRelayShippingCost,
     homeShippingCost,
     heavyShippingCost: null,
+    heavyParcelCount: 0,
+    heavyPerParcelPackedWeightKg: null,
     qualifiesFreeRelay,
     remainingForFreeRelay,
   };

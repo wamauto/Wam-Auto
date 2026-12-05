@@ -7,9 +7,6 @@ import {
   calculateCartShipping,
   CHRISTMAS_DISCOUNT_THRESHOLD_EUR,
   FREE_RELAY_THRESHOLD_EUR,
-  HEAVY_PARCEL_MAX_WEIGHT_KG,
-  HEAVY_PARCEL_TIERS,
-  PARCEL_MAX_WEIGHT_KG,
 } from './server/shipping.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -621,11 +618,11 @@ app.post('/api/create-checkout-session', async (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const { items, deliveryMode, customer, gtaConsole, notes, relayPoint } = body;
 
-  // Validate deliveryMode: 'pickup', 'relay', or 'heavy' (>30 to 98 kg) allowed for online payment
+  // Validate deliveryMode: 'pickup', 'relay', or 'heavy' (> 30 kg multi-colis) allowed for online payment
   if (deliveryMode !== 'pickup' && deliveryMode !== 'relay' && deliveryMode !== 'heavy') {
     return res.status(400).json({
       error:
-        'Le paiement en ligne par carte est disponible uniquement pour la remise en main propre (MEL), le Point Relais ou la livraison domicile transporteur (30 à 98 kg).',
+        'Le paiement en ligne par carte est disponible uniquement pour la remise en main propre (MEL), le Point Relais ou la livraison domicile transporteur (> 30 kg emballés).',
     });
   }
 
@@ -761,21 +758,19 @@ app.post('/api/create-checkout-session', async (req, res) => {
     }
     shippingCost = shipping.relayShippingCost;
   } else if (deliveryMode === 'heavy') {
-    const packedKg = shipping.totalPackedWeightKg;
-    const heavyTier =
-      typeof packedKg === 'number' &&
-      packedKg > PARCEL_MAX_WEIGHT_KG &&
-      packedKg <= HEAVY_PARCEL_MAX_WEIGHT_KG
-        ? HEAVY_PARCEL_TIERS.find((t) => packedKg <= t.maxKg) || null
-        : null;
-
-    if (!heavyTier || shipping.isPallet) {
+    if (
+      !shipping.isHeavyParcel ||
+      shipping.isPallet ||
+      typeof shipping.heavyShippingCost !== 'number' ||
+      shipping.heavyShippingCost <= 0 ||
+      shipping.heavyParcelCount < 1
+    ) {
       return res.status(400).json({
         error:
-          'La livraison à domicile par transporteur (Boxtal) est disponible uniquement pour un poids emballé supérieur à 30 kg et jusqu’à 98 kg (au-delà de 98 kg : palette sur devis sous 24 h).',
+          'La livraison à domicile par transporteur (Boxtal) est disponible uniquement pour un panier éligible > 30 kg emballés (hors article indivisible > 98 kg sur palette).',
       });
     }
-    shippingCost = heavyTier.price;
+    shippingCost = shipping.heavyShippingCost;
   }
 
   const formattedPackedWeight =
@@ -828,7 +823,7 @@ app.post('/api/create-checkout-session', async (req, res) => {
       price_data: {
         currency: 'eur',
         product_data: {
-          name: `Livraison domicile transporteur (${formattedPackedWeight})`.slice(0, 250),
+          name: `Livraison domicile transporteur – ${shipping.heavyParcelCount} colis (${formattedPackedWeight})`.slice(0, 250),
         },
         unit_amount: Math.round(shippingCost * 100),
       },
@@ -873,6 +868,10 @@ app.post('/api/create-checkout-session', async (req, res) => {
           typeof shipping.totalPackedWeightKg === 'number'
             ? String(shipping.totalPackedWeightKg)
             : '',
+        parcelCount:
+          deliveryMode === 'heavy' && shipping.heavyParcelCount > 0
+            ? String(shipping.heavyParcelCount)
+            : '',
         relayPoint: relayPointSummary,
         gtaGift: gtaUnlocked ? 'oui' : 'non',
         gtaConsole: chosenConsole,
@@ -916,6 +915,10 @@ app.get('/api/checkout-session/:id', async (req, res) => {
       amount_total: session.amount_total,
       customer_email: session.customer_details?.email || session.customer_email || null,
       delivery_mode: session.metadata?.deliveryMode || null,
+      parcel_count: session.metadata?.parcelCount ? Number(session.metadata.parcelCount) : null,
+      packed_weight_kg: session.metadata?.packedWeightKg
+        ? Number(session.metadata.packedWeightKg)
+        : null,
       relay_point: session.metadata?.relayPoint || null,
       gta_gift:
         session.metadata?.gtaGift === 'oui' ? session.metadata?.gtaConsole || 'oui' : null,

@@ -262,7 +262,7 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                       {(() => {
                         const packWeightShipping =
                           typeof pack.weightKg === 'number' && pack.weightKg > 0
-                            ? calculateShippingFromProductWeight(pack.weightKg)
+                            ? calculateShippingFromProductWeight(pack.weightKg, Boolean(pack.isPack))
                             : null;
                         const packRelayPrice = packWeightShipping
                           ? packWeightShipping.relayPrice
@@ -293,7 +293,10 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                               <>
                                 <span aria-hidden="true" className="text-neutral-600">·</span>
                                 <span>
-                                  Domicile transporteur (Boxtal) :{' '}
+                                  {(packWeightShipping.parcelCount ?? 1) > 1
+                                    ? `Livraison à domicile en plusieurs colis (transporteur · ${packWeightShipping.parcelCount} colis)`
+                                    : 'Livraison à domicile (transporteur Boxtal)'}{' '}
+                                  :{' '}
                                   <strong className="text-neutral-200 tabular-nums">
                                     {formatEuro(packHomePrice)}
                                   </strong>
