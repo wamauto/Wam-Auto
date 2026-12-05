@@ -767,7 +767,7 @@ app.post('/api/create-checkout-session', async (req, res) => {
     ) {
       return res.status(400).json({
         error:
-          'La livraison à domicile par transporteur (Boxtal) est disponible uniquement pour un panier éligible > 30 kg emballés (hors article indivisible > 98 kg sur palette).',
+          'La livraison à domicile par transporteur (Boxtal) est disponible uniquement pour un panier éligible > 30 kg emballés (hors article indivisible > 65 kg sur palette).',
       });
     }
     shippingCost = shipping.heavyShippingCost;

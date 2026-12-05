@@ -3726,7 +3726,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         <p className="text-neutral-300 leading-snug">
                           <strong className="text-white">Livraison sur palette, devis sous 24 h</strong>{' '}
                           ({totalPackedWeightKg !== null && totalPackedWeightKg > HEAVY_PARCEL_MAX_WEIGHT_KG
-                            ? `article indivisible > 98 kg · total emballé ~${formatWeightKg(totalPackedWeightKg)} · `
+                            ? `article indivisible > 65 kg · total emballé ~${formatWeightKg(totalPackedWeightKg)} · `
                             : ''}
                           {PALLET_SHIPPING_NOTE}). Le retrait sur place (MEL) reste payable en ligne.
                         </p>
@@ -3765,7 +3765,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           : cartTierLabel
                             ? ` · tranche ${cartTierLabel}`
                             : isCartPallet
-                              ? ' · palette (article > 98 kg)'
+                              ? ' · palette (article > 65 kg)'
                               : ''})
                       </p>
                     )}

@@ -1,11 +1,11 @@
 export const PACKAGING_MULTIPLIER = 1.1; // +10 % pour l'emballage
 export const PARCEL_MAX_WEIGHT_KG = 30;
-export const HEAVY_PARCEL_MAX_WEIGHT_KG = 98;
+export const HEAVY_PARCEL_MAX_WEIGHT_KG = 65;
 export const FREE_RELAY_THRESHOLD_EUR = 150;
 export const CHRISTMAS_DISCOUNT_THRESHOLD_EUR = 300;
 
 export const PALLET_SHIPPING_NOTE =
-  'Au-delà de 98 kg : palette sur devis sous 24 h';
+  'Au-delà de 65 kg : palette sur devis sous 24 h';
 
 export const PARCEL_SHIPPING_TIERS = [
   { maxKg: 1, label: '0 – 1 kg', relayPrice: 4.51, homePrice: 9.48 },
@@ -19,9 +19,10 @@ export const PARCEL_SHIPPING_TIERS = [
 ];
 
 export const HEAVY_PARCEL_TIERS = [
-  { minExclusiveKg: 30, maxKg: 50, label: '30 – 50 kg', price: 49.9 },
-  { minExclusiveKg: 50, maxKg: 70, label: '50 – 70 kg', price: 69.9 },
-  { minExclusiveKg: 70, maxKg: 98, label: '70 – 98 kg', price: 89.9 },
+  { minExclusiveKg: 30, maxKg: 40, label: '30 – 40 kg', price: 84.9 },
+  { minExclusiveKg: 40, maxKg: 50, label: '40 – 50 kg', price: 93.9 },
+  { minExclusiveKg: 50, maxKg: 60, label: '50 – 60 kg', price: 101.9 },
+  { minExclusiveKg: 60, maxKg: 65, label: '60 – 65 kg', price: 106.9 },
 ];
 
 export function roundWeightKg(kg) {
@@ -108,7 +109,7 @@ export function calculateCartShipping(
     (item) => typeof item.product.weightKg === 'number' && item.product.weightKg > 0
   );
 
-  // An indivisible non-pack item whose single packed weight exceeds 98 kg forces pallet delivery
+  // An indivisible non-pack item whose single packed weight exceeds 65 kg forces pallet delivery
   const hasIndivisiblePalletItem = cart.some(
     (item) =>
       !item.product.isPack &&
