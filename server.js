@@ -7,6 +7,9 @@ import {
   calculateCartShipping,
   CHRISTMAS_DISCOUNT_THRESHOLD_EUR,
   FREE_RELAY_THRESHOLD_EUR,
+  HEAVY_PARCEL_MAX_WEIGHT_KG,
+  HEAVY_PARCEL_TIERS,
+  PARCEL_MAX_WEIGHT_KG,
 } from './server/shipping.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -618,11 +621,11 @@ app.post('/api/create-checkout-session', async (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const { items, deliveryMode, customer, gtaConsole, notes, relayPoint } = body;
 
-  // Validate deliveryMode: only 'pickup' or 'relay' allowed for online payment
-  if (deliveryMode !== 'pickup' && deliveryMode !== 'relay') {
+  // Validate deliveryMode: 'pickup', 'relay', or 'heavy' (>30 to 98 kg) allowed for online payment
+  if (deliveryMode !== 'pickup' && deliveryMode !== 'relay' && deliveryMode !== 'heavy') {
     return res.status(400).json({
       error:
-        'Le paiement en ligne par carte est disponible uniquement pour la remise en main propre (MEL) ou le Point Relais.',
+        'Le paiement en ligne par carte est disponible uniquement pour la remise en main propre (MEL), le Point Relais ou la livraison domicile transporteur (30 à 98 kg).',
     });
   }
 
@@ -746,17 +749,42 @@ app.post('/api/create-checkout-session', async (req, res) => {
       ? Math.round(subtotal * 0.05 * 100) / 100
       : 0;
 
+  const shipping = calculateCartShipping(resolvedCart, subtotal, FREE_RELAY_THRESHOLD_EUR);
   let shippingCost = 0;
+
   if (deliveryMode === 'relay') {
-    const shipping = calculateCartShipping(resolvedCart, subtotal, FREE_RELAY_THRESHOLD_EUR);
-    if (shipping.isPallet || shipping.relayShippingCost === null) {
+    if (shipping.isHeavyParcel || shipping.isPallet || shipping.relayShippingCost === null) {
       return res.status(400).json({
         error:
-          'Livraison sur devis (colis supérieur à 30 kg ou palette) : le paiement en ligne n’est pas disponible pour ce panier.',
+          'Le Point Relais est disponible uniquement pour les colis jusqu’à 30 kg emballés.',
       });
     }
     shippingCost = shipping.relayShippingCost;
+  } else if (deliveryMode === 'heavy') {
+    const packedKg = shipping.totalPackedWeightKg;
+    const heavyTier =
+      typeof packedKg === 'number' &&
+      packedKg > PARCEL_MAX_WEIGHT_KG &&
+      packedKg <= HEAVY_PARCEL_MAX_WEIGHT_KG
+        ? HEAVY_PARCEL_TIERS.find((t) => packedKg <= t.maxKg) || null
+        : null;
+
+    if (!heavyTier || shipping.isPallet) {
+      return res.status(400).json({
+        error:
+          'La livraison à domicile par transporteur (Boxtal) est disponible uniquement pour un poids emballé supérieur à 30 kg et jusqu’à 98 kg (au-delà de 98 kg : palette sur devis sous 24 h).',
+      });
+    }
+    shippingCost = heavyTier.price;
   }
+
+  const formattedPackedWeight =
+    typeof shipping.totalPackedWeightKg === 'number'
+      ? `${shipping.totalPackedWeightKg.toLocaleString('fr-FR', {
+          minimumFractionDigits: Number.isInteger(shipping.totalPackedWeightKg) ? 0 : 1,
+          maximumFractionDigits: 2,
+        })} kg`
+      : '';
 
   const lineItems = resolvedCart.map((item) => ({
     price_data: {
@@ -795,6 +823,19 @@ app.post('/api/create-checkout-session', async (req, res) => {
     });
   }
 
+  if (deliveryMode === 'heavy' && shippingCost > 0) {
+    lineItems.push({
+      price_data: {
+        currency: 'eur',
+        product_data: {
+          name: `Livraison domicile transporteur (${formattedPackedWeight})`.slice(0, 250),
+        },
+        unit_amount: Math.round(shippingCost * 100),
+      },
+      quantity: 1,
+    });
+  }
+
   const itemsSummary = resolvedCart
     .map((i) => `${i.quantity}x ${i.product.sku} ${i.product.name}`)
     .join(' | ');
@@ -821,10 +862,17 @@ app.post('/api/create-checkout-session', async (req, res) => {
       locale: 'fr',
       line_items: lineItems,
       ...(discounts ? { discounts } : {}),
+      ...(deliveryMode === 'heavy'
+        ? { shipping_address_collection: { allowed_countries: ['FR'] } }
+        : {}),
       customer_email: email,
       phone_number_collection: { enabled: true },
       metadata: {
         deliveryMode,
+        packedWeightKg:
+          typeof shipping.totalPackedWeightKg === 'number'
+            ? String(shipping.totalPackedWeightKg)
+            : '',
         relayPoint: relayPointSummary,
         gtaGift: gtaUnlocked ? 'oui' : 'non',
         gtaConsole: chosenConsole,

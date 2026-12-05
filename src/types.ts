@@ -138,7 +138,7 @@ export interface ToolCartItem {
   quantity: number;
 }
 
-export type ToolDeliveryMode = 'pickup' | 'relay' | 'home';
+export type ToolDeliveryMode = 'pickup' | 'relay' | 'home' | 'heavy';
 
 export interface ContactFormData {
   fullName: string;

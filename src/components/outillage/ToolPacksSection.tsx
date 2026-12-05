@@ -16,6 +16,10 @@ import { FestiveCornerOrnament, FestiveGarlandBar } from '../FestiveDecor';
 import { PackVisual } from './PackVisual';
 import { pageToPath } from '../../utils/seoManager';
 import { isGtaPromoPackId } from '../../data/gtaPromo';
+import {
+  PALLET_SHIPPING_NOTE,
+  calculateShippingFromProductWeight,
+} from '../../utils/shippingCalculator';
 
 const handleProductImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
   const img = e.currentTarget;
@@ -255,43 +259,72 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                         )}
                       </div>
 
-                      <p className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <Truck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>Main propre MEL : 0 €</span>
-                        {pack.shippingRelayPrice !== undefined ? (
-                          <>
-                            <span aria-hidden="true" className="text-neutral-600">·</span>
-                            <span>
-                              Point Relais :{' '}
-                              {pack.shippingRelayPrice === 0 || pack.price >= 150 ? (
-                                <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
-                              ) : (
-                                <strong className="text-neutral-200 tabular-nums">
-                                  {formatEuro(pack.shippingRelayPrice)}
-                                </strong>
-                              )}
-                            </span>
-                          </>
-                        ) : (
-                          pack.shippingNote && (
-                            <>
-                              <span aria-hidden="true" className="text-neutral-600">·</span>
-                              <span className="text-neutral-300">Transporteur sur devis</span>
-                            </>
-                          )
-                        )}
-                        {pack.shippingHomePrice !== undefined && (
-                          <>
-                            <span aria-hidden="true" className="text-neutral-600">·</span>
-                            <span>
-                              Domicile :{' '}
-                              <strong className="text-neutral-200 tabular-nums">
-                                {formatEuro(pack.shippingHomePrice)}
-                              </strong>
-                            </span>
-                          </>
-                        )}
-                      </p>
+                      {(() => {
+                        const packWeightShipping =
+                          typeof pack.weightKg === 'number' && pack.weightKg > 0
+                            ? calculateShippingFromProductWeight(pack.weightKg)
+                            : null;
+                        const packRelayPrice = packWeightShipping
+                          ? packWeightShipping.relayPrice
+                          : pack.shippingRelayPrice;
+                        const packHomePrice = packWeightShipping
+                          ? packWeightShipping.homePrice
+                          : pack.shippingHomePrice;
+
+                        return (
+                          <p className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <Truck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span>Main propre MEL : 0 €</span>
+                            {packRelayPrice !== undefined ? (
+                              <>
+                                <span aria-hidden="true" className="text-neutral-600">·</span>
+                                <span>
+                                  Point Relais :{' '}
+                                  {packRelayPrice === 0 || pack.price >= 150 ? (
+                                    <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
+                                  ) : (
+                                    <strong className="text-neutral-200 tabular-nums">
+                                      {formatEuro(packRelayPrice)}
+                                    </strong>
+                                  )}
+                                </span>
+                              </>
+                            ) : packWeightShipping?.isHeavyParcel && packHomePrice !== undefined ? (
+                              <>
+                                <span aria-hidden="true" className="text-neutral-600">·</span>
+                                <span>
+                                  Domicile transporteur (Boxtal) :{' '}
+                                  <strong className="text-neutral-200 tabular-nums">
+                                    {formatEuro(packHomePrice)}
+                                  </strong>
+                                </span>
+                              </>
+                            ) : (
+                              (packWeightShipping?.isPallet || pack.shippingNote) && (
+                                <>
+                                  <span aria-hidden="true" className="text-neutral-600">·</span>
+                                  <span className="text-neutral-300">
+                                    {packWeightShipping?.isPallet
+                                      ? PALLET_SHIPPING_NOTE
+                                      : 'Palette sur devis sous 24 h'}
+                                  </span>
+                                </>
+                              )
+                            )}
+                            {packRelayPrice !== undefined && packHomePrice !== undefined && (
+                              <>
+                                <span aria-hidden="true" className="text-neutral-600">·</span>
+                                <span>
+                                  Domicile :{' '}
+                                  <strong className="text-neutral-200 tabular-nums">
+                                    {formatEuro(packHomePrice)}
+                                  </strong>
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        );
+                      })()}
                     </div>
 
                     {pack.weightKg !== undefined && (
@@ -372,8 +405,8 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
             className="px-5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-amber-400/40 text-xs font-semibold text-amber-300 cursor-pointer transition-colors"
           >
             {showAllPacks
-              ? 'Réduire l’affichage des packs'
-              : `Voir tous les packs & offres de Noël (${packs.length})`}
+              ? 'Masquer'
+              : `Voir tous les packs (${packs.length})`}
           </button>
         </div>
       )}

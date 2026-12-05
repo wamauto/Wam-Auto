@@ -7,6 +7,7 @@ import { checkMelLocation } from '../utils/melValidation';
 import {
   FREE_RELAY_THRESHOLD_EUR,
   CHRISTMAS_DISCOUNT_THRESHOLD_EUR,
+  HEAVY_PARCEL_MAX_WEIGHT_KG,
   PALLET_SHIPPING_NOTE,
   calculateCartShipping,
   calculateShippingFromProductWeight,
@@ -336,6 +337,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     );
 
   const packProducts = useMemo(() => TOOLS_CATALOG.filter(isPackProduct), []);
+  const nonNightGarageNoelPacks = useMemo(
+    () => NOEL_PACKS_CATALOG.filter((p) => !isGtaPromoPackId(p.id)),
+    []
+  );
 
   const indexedCatalog = useMemo(
     () =>
@@ -358,10 +363,12 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
   // Filtered & sorted catalog
   const filteredProducts = useMemo(() => {
     const tokens = normalizeSearchText(searchQuery).trim().split(/\s+/).filter(Boolean);
+    const hasSearchQuery = tokens.length > 0;
 
     const filtered = indexedCatalog
       .filter(({ item, haystack }) => {
         if (onlyPacks && !isPackProduct(item)) return false;
+        if (!onlyPacks && !hasSearchQuery && isGtaPromoPackId(item.id)) return false;
         if (selectedDomain !== 'all' && item.domain !== selectedDomain) return false;
         if (selectedBrands.length > 0 && !selectedBrands.includes(item.brand)) return false;
         if (selectedProductTypes.length > 0 && !selectedProductTypes.includes(item.productType)) return false;
@@ -390,7 +397,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       if (sortBy === 'price-asc') return a.price - b.price;
       if (sortBy === 'price-desc') return b.price - a.price;
       if (sortBy === 'name-asc') return a.name.localeCompare(b.name, 'fr');
-      // featured
+      // featured: single products first, packs at the end
+      const aIsPack = isPackProduct(a) ? 1 : 0;
+      const bIsPack = isPackProduct(b) ? 1 : 0;
+      if (aIsPack !== bIsPack) return aIsPack - bIsPack;
       return Number(Boolean(b.featured)) - Number(Boolean(a.featured));
     });
   }, [indexedCatalog, searchQuery, selectedDomain, selectedBrands, selectedProductTypes, priceRange, onlyInStock, onlyPacks, sortBy]);
@@ -480,21 +490,35 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
   const {
     totalProductWeightKg,
     totalPackedWeightKg,
+    isHeavyParcel,
     isPallet: isCartPallet,
     tierLabel: cartTierLabel,
     rawRelayShippingCost,
     relayShippingCost,
     homeShippingCost,
+    heavyShippingCost,
     qualifiesFreeRelay,
     remainingForFreeRelay,
   } = cartShipping;
 
+  useEffect(() => {
+    if (isHeavyParcel) {
+      setDeliveryMode((prev) => (prev === 'pickup' || prev === 'heavy' ? prev : 'heavy'));
+    } else if (isCartPallet) {
+      setDeliveryMode((prev) => (prev === 'pickup' || prev === 'home' ? prev : 'home'));
+    } else {
+      setDeliveryMode((prev) => (prev === 'heavy' ? 'relay' : prev));
+    }
+  }, [isHeavyParcel, isCartPallet]);
+
   const selectedShippingCost: number | null =
     deliveryMode === 'pickup'
       ? 0
-      : deliveryMode === 'relay'
-        ? relayShippingCost
-        : homeShippingCost;
+      : deliveryMode === 'heavy'
+        ? heavyShippingCost
+        : deliveryMode === 'relay'
+          ? relayShippingCost
+          : homeShippingCost;
 
   const cartTotal =
     Math.round((cartSubtotal - christmasDiscount + (selectedShippingCost ?? 0)) * 100) / 100;
@@ -563,12 +587,15 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     scrollToSection('catalogue-produits');
   };
 
-  const isRelaySelectionRequired = deliveryMode === 'relay' && relayShippingCost !== null;
+  const isRelaySelectionRequired =
+    !isHeavyParcel && !isCartPallet && deliveryMode === 'relay' && relayShippingCost !== null;
   const isRelayMissing = isRelaySelectionRequired && !selectedRelayPoint;
 
   const canPayWithStripe =
     stripeEnabled &&
-    (deliveryMode === 'pickup' || deliveryMode === 'relay') &&
+    (deliveryMode === 'pickup' ||
+      (deliveryMode === 'relay' && !isHeavyParcel && !isCartPallet) ||
+      (deliveryMode === 'heavy' && isHeavyParcel)) &&
     selectedShippingCost !== null;
 
   const validateCheckoutForm = (): string | null => {
@@ -588,7 +615,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     if (!orderForm.city.trim()) {
       return deliveryMode === 'relay'
         ? 'Veuillez indiquer votre ville, code postal ou Point Relais Mondial Relay.'
-        : 'Veuillez indiquer votre ville ou adresse de livraison/retrait.';
+        : deliveryMode === 'heavy' || deliveryMode === 'home'
+          ? 'Veuillez indiquer votre adresse complète, code postal et ville de livraison.'
+          : 'Veuillez indiquer votre ville ou adresse de livraison/retrait.';
     }
     if (isRelayMissing) {
       return 'Veuillez sélectionner ou saisir votre Point Relais Mondial Relay avant de valider.';
@@ -616,15 +645,21 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     const deliveryLabel =
       deliveryMode === 'pickup'
         ? 'Remise en main propre (Métropole Lilloise — 0 €)'
-        : deliveryMode === 'relay'
-          ? `Point Relais Mondial Relay (${
-              relayShippingCost !== null
-                ? relayShippingCost === 0
-                  ? 'OFFERT dès 150 €*'
-                  : formatEuro(relayShippingCost)
-                : 'Sur devis'
+        : deliveryMode === 'heavy'
+          ? `Livraison à domicile par transporteur (Boxtal) (${
+              heavyShippingCost !== null ? formatEuro(heavyShippingCost) : 'Sur devis'
             })`
-          : `Livraison à domicile (${homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})`;
+          : deliveryMode === 'relay'
+            ? `Point Relais Mondial Relay (${
+                relayShippingCost !== null
+                  ? relayShippingCost === 0
+                    ? 'OFFERT dès 150 €*'
+                    : formatEuro(relayShippingCost)
+                  : 'Sur devis'
+              })`
+            : isCartPallet
+              ? 'Livraison sur palette, devis sous 24 h'
+              : `Livraison à domicile (${homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})`;
 
     const gtaGiftSummary = gtaUnlocked
       ? `\nCADEAU : GTA 6 offert – console : ${gtaConsole}`
@@ -714,7 +749,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
     if (!canPayWithStripe) {
       setOrderError(
-        'Le paiement en ligne par carte est disponible uniquement pour le Point Relais ou la remise en main propre.'
+        'Le paiement en ligne par carte est disponible pour le Point Relais (≤ 30 kg), la livraison à domicile par transporteur (> 30 à 98 kg) ou la remise en main propre.'
       );
       return;
     }
@@ -1031,8 +1066,12 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
         const pageHomePrice = computedShipping
           ? computedShipping.homePrice
           : routeProduct.shippingHomePrice;
-        const pageShippingNote = computedShipping?.isPallet
-          ? PALLET_SHIPPING_NOTE
+        const pageShippingNote = computedShipping
+          ? computedShipping.isPallet
+            ? PALLET_SHIPPING_NOTE
+            : computedShipping.isHeavyParcel
+              ? 'Transporteur Boxtal'
+              : undefined
           : routeProduct.shippingNote;
         const modulesList = activeVariant?.moduleDetails ?? routeProduct.moduleDetails;
         const isNightGarageRoute = isGtaPromoPackId(routeProduct.id);
@@ -1654,8 +1693,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             shippingHomePrice: variantShipping
                               ? variantShipping.homePrice
                               : routeProduct.shippingHomePrice,
-                            shippingNote: variantShipping?.isPallet
-                              ? PALLET_SHIPPING_NOTE
+                            shippingNote: variantShipping
+                              ? variantShipping.isPallet
+                                ? PALLET_SHIPPING_NOTE
+                                : undefined
                               : routeProduct.shippingNote,
                             warranty: activeVariant.warranty,
                             image: activeVariant.image,
@@ -1682,7 +1723,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       })()}
 
       {/* 1. Storefront Hero Banner */}
-      <section className="relative z-20 rounded-3xl border border-amber-400/35 bg-neutral-900 shadow-2xl overflow-hidden">
+      <section className="relative z-20 rounded-3xl border border-amber-400/35 bg-neutral-900 shadow-2xl">
         <div className="absolute inset-0 z-0 rounded-3xl overflow-hidden">
           <img
             src={outillageHeroImg}
@@ -1694,10 +1735,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
           <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-neutral-950/40" />
         </div>
 
-        <FestiveGarlandBar className="relative z-10 opacity-90" />
+        <FestiveGarlandBar className="relative z-10 opacity-90 rounded-t-3xl" />
         <FestiveCornerOrnament className="absolute top-0 right-0 w-44 h-28 z-10 opacity-85" />
 
-        <div className="relative z-10 px-6 pb-8 pt-4 sm:px-10 sm:pb-10 lg:px-12 lg:pb-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+        <div className="relative z-10 px-5 pb-7 pt-3 sm:px-10 sm:pb-10 sm:pt-4 lg:px-12 lg:pb-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
           <div className="lg:col-span-8 space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs text-amber-400 font-semibold">
               <TreePine className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -1716,20 +1757,16 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
               </h1>
             )}
 
-            <p className="text-sm sm:text-base text-neutral-300 max-w-2xl leading-relaxed">
-              Équipez-vous pour <strong className="text-white">tous types de travaux</strong> : mécanique automobile, bricolage, bâtiment, électroportatif, électricité, plomberie, jardinage et atelier. Recherchez et filtrez facilement par <strong className="text-white">marque, produit et domaine</strong>.
-            </p>
-
-            {/* Prominent Hero Search Bar */}
+            {/* Prominent Hero Search Bar — first element directly under H1 */}
             <form
               ref={heroSearchRef}
               onSubmit={handleHeroSearchSubmit}
-              className="relative max-w-2xl pt-1"
+              className="relative max-w-2xl"
               role="search"
               aria-label="Rechercher un produit dans le catalogue outillage"
             >
-              <div className="flex items-center bg-neutral-950/90 backdrop-blur-md border border-neutral-700/90 focus-within:border-amber-400 rounded-xl shadow-xl transition-colors">
-                <Search className="w-4 h-4 text-amber-400 ml-4 shrink-0 pointer-events-none" />
+              <div className="flex items-center bg-neutral-950/95 backdrop-blur-md border-2 border-amber-400/60 focus-within:border-amber-400 rounded-xl shadow-[0_10px_30px_-10px_rgba(251,191,36,0.28)] transition-colors">
+                <Search className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 ml-3.5 sm:ml-4 shrink-0 pointer-events-none" />
                 <input
                   type="search"
                   value={searchQuery}
@@ -1741,9 +1778,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     setSearchQuery(val);
                     setHeroSearchOpen(val.trim().length > 0);
                   }}
-                  placeholder="Rechercher une servante, un outil, une marque ou une réf. (ex: Drakkar, 83905, diable...)"
+                  placeholder="Rechercher une servante, un outil, une marque ou une réf."
                   aria-label="Rechercher un outillage"
-                  className="w-full bg-transparent px-3 py-3 text-xs sm:text-sm text-white placeholder-neutral-400 focus:outline-none min-w-0 [&::-webkit-search-cancel-button]:appearance-none"
+                  className="w-full bg-transparent px-3 py-3.5 text-sm text-white placeholder-neutral-400 focus:outline-none min-w-0 [&::-webkit-search-cancel-button]:appearance-none"
                 />
                 {searchQuery && (
                   <button
@@ -1876,6 +1913,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
               )}
             </form>
 
+            <p className="text-sm sm:text-base text-neutral-300 max-w-2xl leading-relaxed">
+              Équipez-vous pour <strong className="text-white">tous types de travaux</strong> : mécanique automobile, bricolage, bâtiment, électroportatif, électricité, plomberie, jardinage et atelier. Recherchez et filtrez facilement par <strong className="text-white">marque, produit et domaine</strong>.
+            </p>
+
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-neutral-300">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-amber-400" />
@@ -1897,14 +1938,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 <Gift className="w-3.5 h-3.5" />
                 <span>Offres de Noël (-5 % &amp; Relais 0 €)</span>
               </button>
-              {NOEL_PACKS_CATALOG.length > 0 && (
+              {nonNightGarageNoelPacks.length > 0 && (
                 <button
                   type="button"
                   onClick={() => scrollToSection('packs-lots')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-neutral-900/90 hover:bg-neutral-800 border border-amber-400/40 text-xs font-semibold text-amber-300 cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <Package className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Packs de Noël ({NOEL_PACKS_CATALOG.length})</span>
+                  <span>Packs de Noël ({nonNightGarageNoelPacks.length})</span>
                 </button>
               )}
               <button
@@ -1997,7 +2038,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
               <span>Point Relais Mondial Relay OFFERT dès 150 €*</span>
             </div>
             <p className="text-[11px] text-neutral-300 leading-snug">
-              Déduit automatiquement dans votre panier dès <strong className="text-white tabular-nums">150 €*</strong> d’achat (*colis jusqu’à 30 kg emballés, hors matériel lourd sur palette).
+              Déduit automatiquement dans votre panier dès <strong className="text-white tabular-nums">150 €*</strong> d’achat (*colis jusqu’à 30 kg emballés, hors colis &gt; 30 kg emballés).
             </p>
           </div>
         </div>
@@ -2014,7 +2055,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                 Jusqu’à -69 €
               </span>
               <h3 className="font-display font-bold text-sm text-white">
-                {NOEL_PACKS_CATALOG.length} Packs de Noël
+                {nonNightGarageNoelPacks.length} Packs de Noël
               </h3>
               <p className="text-xs text-neutral-400 leading-relaxed">
                 Lots prêts à offrir : démarrage hiver, EPI, signalisation, déneigement, soudure, vidange...
@@ -2159,18 +2200,18 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-xs cursor-pointer transition-colors whitespace-nowrap"
           >
             <Gift className="w-3.5 h-3.5" />
-            <span>Explorer les {NOEL_PACKS_CATALOG.length} Packs de Noël</span>
+            <span>Explorer les {nonNightGarageNoelPacks.length} Packs de Noël</span>
           </button>
         </div>
 
         <p className="relative z-10 text-[11px] text-neutral-400 pt-1">
-          * Offre Point Relais offert dès 150 € valable sur tous les colis Mondial Relay jusqu’à 30 kg emballés (+10 % emballage inclus, hors équipements lourds expédiés sur palette).
+          * Offre Point Relais offert dès 150 € valable sur tous les colis Mondial Relay jusqu’à 30 kg emballés (+10 % emballage inclus, hors colis &gt; 30 kg emballés).
         </p>
       </section>
 
       {/* 1B. Featured Packs & Lots Spotlight */}
       <ToolPacksSection
-        packs={NOEL_PACKS_CATALOG}
+        packs={nonNightGarageNoelPacks}
         justAddedId={justAddedId}
         onViewProduct={(product, imageIdx = 0) => {
           setActiveProduct(product);
@@ -2614,42 +2655,73 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             </div>
                           )}
 
-                          {(product.shippingRelayPrice !== undefined ||
-                            product.shippingHomePrice !== undefined ||
-                            product.shippingNote) && (
-                            <p className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                              <Truck className="w-3 h-3 text-amber-400 shrink-0" />
-                              {product.shippingRelayPrice !== undefined ? (
-                                <>
-                                  <span>
-                                    Point Relais :{' '}
-                                    {product.shippingRelayPrice === 0 || product.price >= 150 ? (
-                                      <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
-                                    ) : (
-                                      <strong className="text-neutral-200 tabular-nums">
-                                        {formatEuro(product.shippingRelayPrice)}
-                                      </strong>
-                                    )}
-                                  </span>
-                                  {product.shippingHomePrice !== undefined && (
-                                    <>
-                                      <span aria-hidden="true" className="text-neutral-600">
-                                        ·
-                                      </span>
-                                      <span>
-                                        Domicile :{' '}
+                          {(() => {
+                            const cardWeightShipping =
+                              typeof product.weightKg === 'number' && product.weightKg > 0
+                                ? calculateShippingFromProductWeight(product.weightKg)
+                                : null;
+                            const cardRelayPrice = cardWeightShipping
+                              ? cardWeightShipping.relayPrice
+                              : product.shippingRelayPrice;
+                            const cardHomePrice = cardWeightShipping
+                              ? cardWeightShipping.homePrice
+                              : product.shippingHomePrice;
+                            const cardShippingNote = cardWeightShipping
+                              ? cardWeightShipping.isPallet
+                                ? PALLET_SHIPPING_NOTE
+                                : undefined
+                              : product.shippingNote;
+
+                            if (
+                              cardRelayPrice === undefined &&
+                              cardHomePrice === undefined &&
+                              !cardShippingNote
+                            ) {
+                              return null;
+                            }
+
+                            return (
+                              <p className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                <Truck className="w-3 h-3 text-amber-400 shrink-0" />
+                                {cardRelayPrice !== undefined ? (
+                                  <>
+                                    <span>
+                                      Point Relais :{' '}
+                                      {cardRelayPrice === 0 || product.price >= 150 ? (
+                                        <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
+                                      ) : (
                                         <strong className="text-neutral-200 tabular-nums">
-                                          {formatEuro(product.shippingHomePrice)}
+                                          {formatEuro(cardRelayPrice)}
                                         </strong>
-                                      </span>
-                                    </>
-                                  )}
-                                </>
-                              ) : (
-                                product.shippingNote && <span>{product.shippingNote}</span>
-                              )}
-                            </p>
-                          )}
+                                      )}
+                                    </span>
+                                    {cardHomePrice !== undefined && (
+                                      <>
+                                        <span aria-hidden="true" className="text-neutral-600">
+                                          ·
+                                        </span>
+                                        <span>
+                                          Domicile :{' '}
+                                          <strong className="text-neutral-200 tabular-nums">
+                                            {formatEuro(cardHomePrice)}
+                                          </strong>
+                                        </span>
+                                      </>
+                                    )}
+                                  </>
+                                ) : cardWeightShipping?.isHeavyParcel && cardHomePrice !== undefined ? (
+                                  <span>
+                                    Transporteur domicile (Boxtal) :{' '}
+                                    <strong className="text-neutral-200 tabular-nums">
+                                      {formatEuro(cardHomePrice)}
+                                    </strong>
+                                  </span>
+                                ) : (
+                                  cardShippingNote && <span>{cardShippingNote}</span>
+                                )}
+                              </p>
+                            );
+                          })()}
                         </div>
 
                         <div className="space-y-2">
@@ -3233,8 +3305,12 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         const modalHomePrice = computedShipping
                           ? computedShipping.homePrice
                           : activeProduct.shippingHomePrice;
-                        const modalShippingNote = computedShipping?.isPallet
-                          ? PALLET_SHIPPING_NOTE
+                        const modalShippingNote = computedShipping
+                          ? computedShipping.isPallet
+                            ? PALLET_SHIPPING_NOTE
+                            : computedShipping.isHeavyParcel
+                              ? 'Transporteur Boxtal'
+                              : undefined
                           : activeProduct.shippingNote;
 
                         return (
@@ -3425,8 +3501,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                 shippingHomePrice: variantShipping
                                   ? variantShipping.homePrice
                                   : activeProduct.shippingHomePrice,
-                                shippingNote: variantShipping?.isPallet
-                                  ? PALLET_SHIPPING_NOTE
+                                shippingNote: variantShipping
+                                  ? variantShipping.isPallet
+                                    ? PALLET_SHIPPING_NOTE
+                                    : undefined
                                   : activeProduct.shippingNote,
                                 warranty: activeVariant.warranty,
                                 image: activeVariant.image,
@@ -3597,7 +3675,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     ))}
                   </div>
 
-                  {/* Free Point Relais Progress Banner (150 €* threshold) */}
+                  {/* Free Point Relais Progress Banner (150 €* threshold) / Heavy & Pallet Info */}
                   <div
                     className={`p-3.5 rounded-2xl border space-y-2 ${
                       qualifiesFreeRelay
@@ -3611,13 +3689,25 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           qualifiesFreeRelay ? 'text-emerald-400' : 'text-amber-400'
                         }`}
                       />
-                      {rawRelayShippingCost === null ? (
+                      {isHeavyParcel ? (
+                        <p className="text-neutral-200 leading-snug">
+                          Colis lourd (~
+                          <strong className="text-white">
+                            {formatWeightKg(totalPackedWeightKg ?? 0)}
+                          </strong>{' '}
+                          emballé) : livraison à domicile par transporteur (Boxtal) à{' '}
+                          <strong className="text-amber-300 tabular-nums">
+                            {formatEuro(heavyShippingCost ?? 0)}
+                          </strong>
+                          . <span className="text-neutral-400">{PALLET_SHIPPING_NOTE}.</span>
+                        </p>
+                      ) : rawRelayShippingCost === null ? (
                         <p className="text-neutral-300 leading-snug">
-                          Point Relais offert dès <strong className="text-white">150 €*</strong> sur les colis ≤ 30 kg emballés (
-                          {totalPackedWeightKg !== null && totalPackedWeightKg > 30
-                            ? `poids total emballé ~${formatWeightKg(totalPackedWeightKg)} → transporteur sur palette`
-                            : 'votre panier nécessite un transporteur sur palette'}
-                          ).
+                          <strong className="text-white">Livraison sur palette, devis sous 24 h</strong>{' '}
+                          ({totalPackedWeightKg !== null && totalPackedWeightKg > HEAVY_PARCEL_MAX_WEIGHT_KG
+                            ? `poids total emballé ~${formatWeightKg(totalPackedWeightKg)} · `
+                            : ''}
+                          {PALLET_SHIPPING_NOTE}). Le retrait sur place (MEL) reste payable en ligne.
                         </p>
                       ) : qualifiesFreeRelay ? (
                         <p className="text-emerald-300 font-semibold leading-snug">
@@ -3649,7 +3739,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       <p className="text-[11px] text-neutral-400">
                         Poids panier : <strong className="text-neutral-200">{formatWeightKg(totalProductWeightKg)}</strong>{' '}
                         · ~<strong className="text-neutral-200">{formatWeightKg(totalPackedWeightKg)}</strong> emballé (+10 %
-                        {cartTierLabel ? ` · tranche ${cartTierLabel}` : isCartPallet ? ' · > 30 kg palette' : ''})
+                        {cartTierLabel ? ` · tranche ${cartTierLabel}` : isCartPallet ? ' · > 98 kg palette' : ''})
                       </p>
                     )}
                   </div>
@@ -3660,53 +3750,105 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       Mode de livraison / réception
                     </span>
                     <div className="space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => setDeliveryMode('relay')}
-                        className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                          deliveryMode === 'relay'
-                            ? 'bg-amber-400/10 border-amber-400 text-white'
-                            : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
-                        }`}
-                      >
-                        <div>
-                          <strong className="block text-white">Point Relais · Mondial Relay</strong>
-                          <span className="text-[11px] text-neutral-400">
-                            Offert dès 150 €* d’achat (*colis ≤ 30 kg emballés)
-                          </span>
-                        </div>
-                        <span
-                          className={`font-mono font-bold tabular-nums shrink-0 ${
-                            qualifiesFreeRelay ? 'text-emerald-400' : 'text-amber-400'
+                      {!isHeavyParcel && !isCartPallet && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryMode('relay')}
+                            className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                              deliveryMode === 'relay'
+                                ? 'bg-amber-400/10 border-amber-400 text-white'
+                                : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                            }`}
+                          >
+                            <div>
+                              <strong className="block text-white">Point Relais · Mondial Relay</strong>
+                              <span className="text-[11px] text-neutral-400">
+                                Offert dès 150 €* d’achat (*colis ≤ 30 kg emballés)
+                              </span>
+                            </div>
+                            <span
+                              className={`font-mono font-bold tabular-nums shrink-0 ${
+                                qualifiesFreeRelay ? 'text-emerald-400' : 'text-amber-400'
+                              }`}
+                            >
+                              {relayShippingCost !== null
+                                ? relayShippingCost === 0
+                                  ? 'OFFERT'
+                                  : formatEuro(relayShippingCost)
+                                : 'Sur devis'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryMode('home')}
+                            className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                              deliveryMode === 'home'
+                                ? 'bg-amber-400/10 border-amber-400 text-white'
+                                : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                            }`}
+                          >
+                            <div>
+                              <strong className="block text-white">Livraison à domicile</strong>
+                              <span className="text-[11px] text-neutral-400">
+                                Colis livré directement chez vous
+                              </span>
+                            </div>
+                            <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
+                              {homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'}
+                            </span>
+                          </button>
+                        </>
+                      )}
+
+                      {isHeavyParcel && (
+                        <button
+                          type="button"
+                          onClick={() => setDeliveryMode('heavy')}
+                          className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                            deliveryMode === 'heavy'
+                              ? 'bg-amber-400/10 border-amber-400 text-white'
+                              : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
                           }`}
                         >
-                          {relayShippingCost !== null
-                            ? relayShippingCost === 0
-                              ? 'OFFERT'
-                              : formatEuro(relayShippingCost)
-                            : 'Sur devis'}
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setDeliveryMode('home')}
-                        className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                          deliveryMode === 'home'
-                            ? 'bg-amber-400/10 border-amber-400 text-white'
-                            : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
-                        }`}
-                      >
-                        <div>
-                          <strong className="block text-white">Livraison à domicile</strong>
-                          <span className="text-[11px] text-neutral-400">
-                            Colis livré directement chez vous
+                          <div>
+                            <strong className="block text-white">
+                              Livraison à domicile par transporteur (Boxtal)
+                            </strong>
+                            <span className="text-[11px] text-neutral-400">
+                              Colis lourd &gt; 30 à 98 kg emballés · payable en ligne
+                            </span>
+                          </div>
+                          <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
+                            {heavyShippingCost !== null ? formatEuro(heavyShippingCost) : 'Sur devis'}
                           </span>
-                        </div>
-                        <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
-                          {homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'}
-                        </span>
-                      </button>
+                        </button>
+                      )}
+
+                      {isCartPallet && (
+                        <button
+                          type="button"
+                          onClick={() => setDeliveryMode('home')}
+                          className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                            deliveryMode === 'home'
+                              ? 'bg-amber-400/10 border-amber-400 text-white'
+                              : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                          }`}
+                        >
+                          <div>
+                            <strong className="block text-white">
+                              Livraison sur palette, devis sous 24 h
+                            </strong>
+                            <span className="text-[11px] text-neutral-400">
+                              {PALLET_SHIPPING_NOTE}
+                            </span>
+                          </div>
+                          <span className="font-mono font-bold text-amber-400 shrink-0">
+                            Devis sous 24 h
+                          </span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -3722,7 +3864,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         }`}
                       >
                         <div>
-                          <strong className="block text-white">Main propre (Métropole Lilloise)</strong>
+                          <strong className="block text-white">Main propre (Métropole Lilloise) / Retrait sur place</strong>
                           <span
                             className={`text-[11px] ${
                               isPickupImpossible ? 'text-red-400 font-semibold' : 'text-emerald-400'
@@ -3790,9 +3932,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         Livraison (
                         {deliveryMode === 'pickup'
                           ? 'Main propre MEL'
-                          : deliveryMode === 'relay'
-                            ? 'Mondial Relay'
-                            : 'Domicile'}
+                          : deliveryMode === 'heavy'
+                            ? 'Transporteur Boxtal'
+                            : deliveryMode === 'relay'
+                              ? 'Mondial Relay'
+                              : isCartPallet
+                                ? 'Palette · devis sous 24 h'
+                                : 'Domicile'}
                         )
                       </span>
                       <span
@@ -3806,7 +3952,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               ? 'OFFERT (≥ 150 €*)'
                               : '0 €'
                             : formatEuro(selectedShippingCost)
-                          : 'Sur devis'}
+                          : isCartPallet
+                            ? 'Devis sous 24 h'
+                            : 'Sur devis'}
                       </span>
                     </div>
                     <div className="pt-2 border-t border-neutral-800 flex items-center justify-between">
@@ -3907,7 +4055,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         placeholder={
                           deliveryMode === 'relay'
                             ? 'Ville / Code postal ou Point Relais Mondial Relay *'
-                            : deliveryMode === 'home'
+                            : deliveryMode === 'home' || deliveryMode === 'heavy'
                               ? 'Adresse complète / Code postal / Ville *'
                               : 'Ville / Code postal (Métropole Lilloise uniquement) *'
                         }
@@ -3939,26 +4087,46 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-1.5 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => setDeliveryMode('relay')}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
-                            >
-                              Mondial Relay (
-                              {relayShippingCost !== null
-                                ? relayShippingCost === 0
-                                  ? 'OFFERT'
-                                  : formatEuro(relayShippingCost)
-                                : 'Sur devis'}
-                              )
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setDeliveryMode('home')}
-                              className="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-[11px] cursor-pointer transition-colors"
-                            >
-                              À domicile ({homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})
-                            </button>
+                            {isHeavyParcel ? (
+                              <button
+                                type="button"
+                                onClick={() => setDeliveryMode('heavy')}
+                                className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
+                              >
+                                Transporteur Boxtal ({formatEuro(heavyShippingCost ?? 0)})
+                              </button>
+                            ) : isCartPallet ? (
+                              <button
+                                type="button"
+                                onClick={() => setDeliveryMode('home')}
+                                className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
+                              >
+                                Livraison sur palette (Devis sous 24 h)
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeliveryMode('relay')}
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
+                                >
+                                  Mondial Relay (
+                                  {relayShippingCost !== null
+                                    ? relayShippingCost === 0
+                                      ? 'OFFERT'
+                                      : formatEuro(relayShippingCost)
+                                    : 'Sur devis'}
+                                  )
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeliveryMode('home')}
+                                  className="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-[11px] cursor-pointer transition-colors"
+                                >
+                                  À domicile ({homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})
+                                </button>
+                              </>
+                            )}
                           </div>
                         </div>
                       )}

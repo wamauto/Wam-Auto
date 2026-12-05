@@ -130,9 +130,11 @@ export const OrderConfirmationView: React.FC<OrderConfirmationViewProps> = ({
                         <strong className="text-white">
                           {sessionData.delivery_mode === 'relay'
                             ? 'Point Relais · Mondial Relay'
-                            : sessionData.delivery_mode === 'pickup'
-                              ? 'Main propre (Métropole Lilloise)'
-                              : sessionData.delivery_mode}
+                            : sessionData.delivery_mode === 'heavy'
+                              ? 'Livraison à domicile par transporteur'
+                              : sessionData.delivery_mode === 'pickup'
+                                ? 'Main propre (Métropole Lilloise)'
+                                : sessionData.delivery_mode}
                         </strong>
                       </span>
                     </p>
