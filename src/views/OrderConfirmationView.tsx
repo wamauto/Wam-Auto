@@ -15,7 +15,10 @@ interface SessionLookupResponse {
   customer_email?: string | null;
   delivery_mode?: string | null;
   parcel_count?: number | null;
+  mondial_relay_parcels?: number | null;
   packed_weight_kg?: number | null;
+  cocolis?: boolean;
+  cocolis_weight_kg?: number | null;
   relay_point?: string | null;
   gta_gift?: string | null;
   error?: string;
@@ -87,6 +90,11 @@ export const OrderConfirmationView: React.FC<OrderConfirmationViewProps> = ({
       ? formatEuroFromCents(sessionData.amount_total)
       : '';
 
+  const mrParcelsCount =
+    typeof sessionData?.mondial_relay_parcels === 'number'
+      ? sessionData.mondial_relay_parcels
+      : sessionData?.parcel_count ?? null;
+
   return (
     <div className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-2xl mx-auto">
       <div className="rounded-3xl border border-neutral-800 bg-neutral-900/70 p-8 sm:p-10 text-center space-y-6 shadow-2xl">
@@ -122,7 +130,10 @@ export const OrderConfirmationView: React.FC<OrderConfirmationViewProps> = ({
                 </p>
               )}
 
-              {(sessionData?.delivery_mode || sessionData?.relay_point || sessionData?.gta_gift) && (
+              {(sessionData?.delivery_mode ||
+                sessionData?.relay_point ||
+                sessionData?.cocolis ||
+                sessionData?.gta_gift) && (
                 <div className="mt-4 p-4 rounded-2xl bg-neutral-950/80 border border-neutral-800 text-left space-y-2 max-w-md mx-auto">
                   {sessionData?.delivery_mode && (
                     <p className="text-xs text-neutral-300 flex items-center gap-2">
@@ -131,15 +142,37 @@ export const OrderConfirmationView: React.FC<OrderConfirmationViewProps> = ({
                         Livraison :{' '}
                         <strong className="text-white">
                           {sessionData.delivery_mode === 'relay'
-                            ? 'Point Relais · Mondial Relay'
-                            : sessionData.delivery_mode === 'heavy'
-                              ? sessionData.parcel_count && sessionData.packed_weight_kg
-                                ? `Livraison domicile transporteur – ${sessionData.parcel_count} colis (${sessionData.packed_weight_kg.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kg)`
-                                : 'Livraison à domicile par transporteur'
-                              : sessionData.delivery_mode === 'pickup'
-                                ? 'Main propre (Métropole Lilloise)'
-                                : sessionData.delivery_mode}
+                            ? `Point Relais · Mondial Relay${mrParcelsCount && mrParcelsCount > 1 ? ` (${mrParcelsCount} colis)` : ''}`
+                            : sessionData.delivery_mode === 'relay_cocolis'
+                              ? `Point Relais Mondial Relay${mrParcelsCount ? ` (${mrParcelsCount} colis)` : ''} + Cocolis`
+                              : sessionData.delivery_mode === 'home_cocolis'
+                                ? mrParcelsCount && mrParcelsCount > 0
+                                  ? `Domicile Mondial Relay (${mrParcelsCount} colis) + Cocolis`
+                                  : 'Livraison via Cocolis'
+                                : sessionData.delivery_mode === 'pickup'
+                                  ? 'Main propre (Métropole Lilloise)'
+                                  : sessionData.delivery_mode}
                         </strong>
+                      </span>
+                    </p>
+                  )}
+                  {sessionData?.cocolis && (
+                    <p className="text-xs text-amber-200 flex items-start gap-2">
+                      <Truck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-amber-300">
+                          Livraison Cocolis des articles lourds : devis sous 24 h par email
+                        </strong>
+                        {typeof sessionData.cocolis_weight_kg === 'number' &&
+                          sessionData.cocolis_weight_kg > 0 && (
+                            <span className="text-neutral-300">
+                              {' '}
+                              ({sessionData.cocolis_weight_kg.toLocaleString('fr-FR', {
+                                maximumFractionDigits: 2,
+                              })}{' '}
+                              kg emballés)
+                            </span>
+                          )}
                       </span>
                     </p>
                   )}

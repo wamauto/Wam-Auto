@@ -17,8 +17,9 @@ import { PackVisual } from './PackVisual';
 import { pageToPath } from '../../utils/seoManager';
 import { isGtaPromoPackId } from '../../data/gtaPromo';
 import {
-  PALLET_SHIPPING_NOTE,
+  COCOLIS_SHIPPING_NOTE,
   calculateShippingFromProductWeight,
+  formatWeightKg,
 } from '../../utils/shippingCalculator';
 
 const handleProductImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
@@ -262,7 +263,7 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                       {(() => {
                         const packWeightShipping =
                           typeof pack.weightKg === 'number' && pack.weightKg > 0
-                            ? calculateShippingFromProductWeight(pack.weightKg, Boolean(pack.isPack))
+                            ? calculateShippingFromProductWeight(pack)
                             : null;
                         const packRelayPrice = packWeightShipping
                           ? packWeightShipping.relayPrice
@@ -270,16 +271,17 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                         const packHomePrice = packWeightShipping
                           ? packWeightShipping.homePrice
                           : pack.shippingHomePrice;
+                        const mrParcelCount = packWeightShipping?.mondialRelayParcelCount ?? 0;
 
                         return (
                           <p className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <Truck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                             <span>Main propre MEL : 0 €</span>
-                            {packRelayPrice !== undefined ? (
+                            {packRelayPrice !== undefined && (
                               <>
                                 <span aria-hidden="true" className="text-neutral-600">·</span>
                                 <span>
-                                  Point Relais :{' '}
+                                  Point Relais{mrParcelCount > 1 ? ` (${mrParcelCount} colis)` : ''} :{' '}
                                   {packRelayPrice === 0 || pack.price >= 150 ? (
                                     <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
                                   ) : (
@@ -289,39 +291,25 @@ export const ToolPacksSection: React.FC<ToolPacksSectionProps> = ({
                                   )}
                                 </span>
                               </>
-                            ) : packWeightShipping?.isHeavyParcel && packHomePrice !== undefined ? (
-                              <>
-                                <span aria-hidden="true" className="text-neutral-600">·</span>
-                                <span>
-                                  {(packWeightShipping.parcelCount ?? 1) > 1
-                                    ? `Livraison à domicile en plusieurs colis (transporteur · ${packWeightShipping.parcelCount} colis)`
-                                    : 'Livraison à domicile (transporteur Boxtal)'}{' '}
-                                  :{' '}
-                                  <strong className="text-neutral-200 tabular-nums">
-                                    {formatEuro(packHomePrice)}
-                                  </strong>
-                                </span>
-                              </>
-                            ) : (
-                              (packWeightShipping?.isPallet || pack.shippingNote) && (
-                                <>
-                                  <span aria-hidden="true" className="text-neutral-600">·</span>
-                                  <span className="text-neutral-300">
-                                    {packWeightShipping?.isPallet
-                                      ? PALLET_SHIPPING_NOTE
-                                      : 'Palette sur devis sous 24 h'}
-                                  </span>
-                                </>
-                              )
                             )}
                             {packRelayPrice !== undefined && packHomePrice !== undefined && (
                               <>
                                 <span aria-hidden="true" className="text-neutral-600">·</span>
                                 <span>
-                                  Domicile :{' '}
+                                  Domicile{mrParcelCount > 1 ? ` (${mrParcelCount} colis)` : ''} :{' '}
                                   <strong className="text-neutral-200 tabular-nums">
                                     {formatEuro(packHomePrice)}
                                   </strong>
+                                </span>
+                              </>
+                            )}
+                            {(packWeightShipping?.hasCocolis || (packRelayPrice === undefined && pack.shippingNote)) && (
+                              <>
+                                <span aria-hidden="true" className="text-neutral-600">·</span>
+                                <span className="text-amber-300 font-medium">
+                                  {packWeightShipping?.hasCocolis && packWeightShipping.hasMondialRelay
+                                    ? `+ Articles lourds (${formatWeightKg(packWeightShipping.cocolisWeightKg)}) : Livraison via Cocolis (devis sous 24 h)`
+                                    : COCOLIS_SHIPPING_NOTE}
                                 </span>
                               </>
                             )}

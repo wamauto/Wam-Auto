@@ -105,6 +105,7 @@ export interface ToolProduct {
   warranty?: string;
   weightKg?: number;
   weightNote?: string;
+  componentWeightsKg?: number[];
   shippingRelayPrice?: number;
   shippingHomePrice?: number;
   shippingNote?: string;
@@ -138,7 +139,7 @@ export interface ToolCartItem {
   quantity: number;
 }
 
-export type ToolDeliveryMode = 'pickup' | 'relay' | 'home' | 'heavy';
+export type ToolDeliveryMode = 'pickup' | 'relay' | 'home' | 'relay_cocolis' | 'home_cocolis';
 
 export interface ContactFormData {
   fullName: string;

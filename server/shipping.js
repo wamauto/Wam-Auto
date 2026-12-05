@@ -1,11 +1,10 @@
 export const PACKAGING_MULTIPLIER = 1.1; // +10 % pour l'emballage
 export const PARCEL_MAX_WEIGHT_KG = 30;
-export const HEAVY_PARCEL_MAX_WEIGHT_KG = 65;
 export const FREE_RELAY_THRESHOLD_EUR = 150;
 export const CHRISTMAS_DISCOUNT_THRESHOLD_EUR = 300;
 
-export const PALLET_SHIPPING_NOTE =
-  'Au-delà de 65 kg : palette sur devis sous 24 h';
+export const COCOLIS_SHIPPING_NOTE =
+  'Livraison via Cocolis (devis sous 24 h) ou retrait';
 
 export const PARCEL_SHIPPING_TIERS = [
   { maxKg: 1, label: '0 – 1 kg', relayPrice: 4.51, homePrice: 9.48 },
@@ -18,20 +17,13 @@ export const PARCEL_SHIPPING_TIERS = [
   { maxKg: 30, label: '25 – 30 kg', relayPrice: 23.99, homePrice: 42.99 },
 ];
 
-export const HEAVY_PARCEL_TIERS = [
-  { minExclusiveKg: 30, maxKg: 40, label: '30 – 40 kg', price: 84.9 },
-  { minExclusiveKg: 40, maxKg: 50, label: '40 – 50 kg', price: 93.9 },
-  { minExclusiveKg: 50, maxKg: 60, label: '50 – 60 kg', price: 101.9 },
-  { minExclusiveKg: 60, maxKg: 65, label: '60 – 65 kg', price: 106.9 },
-];
-
 export function roundWeightKg(kg) {
   return Math.round(kg * 100) / 100;
 }
 
 export function calculateShippingFromPackedWeight(packedKg) {
   const roundedPacked = roundWeightKg(packedKg);
-  if (roundedPacked > PARCEL_MAX_WEIGHT_KG) {
+  if (roundedPacked <= 0 || roundedPacked > PARCEL_MAX_WEIGHT_KG) {
     return null;
   }
   for (const tier of PARCEL_SHIPPING_TIERS) {
@@ -42,40 +34,69 @@ export function calculateShippingFromPackedWeight(packedKg) {
   return null;
 }
 
-export function calculateHeavyShippingFromPackedWeight(packedKg) {
-  const roundedPacked = roundWeightKg(packedKg);
-  if (
-    roundedPacked <= PARCEL_MAX_WEIGHT_KG ||
-    roundedPacked > HEAVY_PARCEL_MAX_WEIGHT_KG
-  ) {
-    return null;
-  }
-  for (const tier of HEAVY_PARCEL_TIERS) {
-    if (roundedPacked <= tier.maxKg) {
-      return tier;
+export function packMondialRelayParcels(packedWeightsKg) {
+  const validWeights = packedWeightsKg
+    .filter((w) => typeof w === 'number' && w > 0 && roundWeightKg(w) <= PARCEL_MAX_WEIGHT_KG)
+    .map((w) => roundWeightKg(w))
+    .sort((a, b) => b - a);
+
+  const bins = [];
+
+  for (const weight of validWeights) {
+    let placed = false;
+    for (const bin of bins) {
+      const nextWeight = roundWeightKg(bin.totalPackedKg + weight);
+      if (nextWeight <= PARCEL_MAX_WEIGHT_KG) {
+        bin.totalPackedKg = nextWeight;
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) {
+      bins.push({ totalPackedKg: weight });
     }
   }
-  return null;
+
+  const parcels = [];
+  for (const bin of bins) {
+    const tier = calculateShippingFromPackedWeight(bin.totalPackedKg);
+    if (tier) {
+      parcels.push({
+        totalPackedKg: bin.totalPackedKg,
+        tier,
+      });
+    }
+  }
+
+  const relaySum =
+    Math.round(parcels.reduce((sum, p) => sum + p.tier.relayPrice, 0) * 100) / 100;
+  const homeSum =
+    Math.round(parcels.reduce((sum, p) => sum + p.tier.homePrice, 0) * 100) / 100;
+  const totalPackedKg = roundWeightKg(
+    parcels.reduce((sum, p) => sum + p.totalPackedKg, 0)
+  );
+
+  return {
+    parcels,
+    parcelCount: parcels.length,
+    totalPackedKg,
+    relaySum,
+    homeSum,
+  };
 }
 
-export function calculateMultiHeavyShippingFromPackedWeight(totalPackedKg) {
-  const roundedPacked = roundWeightKg(totalPackedKg);
-  if (roundedPacked <= PARCEL_MAX_WEIGHT_KG) {
-    return null;
+export function resolveProductUnitWeightsKg(product) {
+  if (
+    Array.isArray(product.componentWeightsKg) &&
+    product.componentWeightsKg.length > 0 &&
+    product.componentWeightsKg.every((w) => typeof w === 'number' && w > 0)
+  ) {
+    return product.componentWeightsKg;
   }
-  const parcelCount = Math.ceil(roundedPacked / HEAVY_PARCEL_MAX_WEIGHT_KG);
-  const perParcelPackedWeightKg = roundWeightKg(roundedPacked / parcelCount);
-  const tier = calculateHeavyShippingFromPackedWeight(perParcelPackedWeightKg);
-  if (!tier) {
-    return null;
+  if (typeof product.weightKg === 'number' && product.weightKg > 0) {
+    return [product.weightKg];
   }
-  const totalPrice = Math.round(parcelCount * tier.price * 100) / 100;
-  return {
-    parcelCount,
-    perParcelPackedWeightKg,
-    tier,
-    totalPrice,
-  };
+  return null;
 }
 
 export function calculateCartShipping(
@@ -92,171 +113,110 @@ export function calculateCartShipping(
     return {
       totalProductWeightKg: 0,
       totalPackedWeightKg: 0,
-      isHeavyParcel: false,
-      isPallet: false,
+      mondialRelayWeightKg: 0,
+      mondialRelayParcelCount: 0,
+      mondialRelayParcels: [],
+      hasCocolis: false,
+      cocolisWeightKg: 0,
+      cocolisItemCount: 0,
       rawRelayShippingCost: null,
       relayShippingCost: null,
       homeShippingCost: null,
-      heavyShippingCost: null,
-      heavyParcelCount: 0,
-      heavyPerParcelPackedWeightKg: null,
       qualifiesFreeRelay: false,
       remainingForFreeRelay,
     };
   }
 
-  const allHaveWeight = cart.every(
-    (item) => typeof item.product.weightKg === 'number' && item.product.weightKg > 0
-  );
+  let allHaveWeight = true;
+  let totalProductWeightKg = 0;
+  let totalPackedWeightKg = 0;
+  const mrPackedWeights = [];
+  const cocolisPackedWeights = [];
+  const legacyRelayPrices = [];
+  const legacyHomePrices = [];
+  let unknownCocolisCount = 0;
 
-  // An indivisible non-pack item whose single packed weight exceeds 65 kg forces pallet delivery
-  const hasIndivisiblePalletItem = cart.some(
-    (item) =>
-      !item.product.isPack &&
-      typeof item.product.weightKg === 'number' &&
-      item.product.weightKg > 0 &&
-      roundWeightKg(item.product.weightKg * PACKAGING_MULTIPLIER) >
-        HEAVY_PARCEL_MAX_WEIGHT_KG
-  );
-
-  if (hasIndivisiblePalletItem) {
-    const totalProductWeightKg = allHaveWeight
-      ? roundWeightKg(
-          cart.reduce((sum, item) => sum + item.product.weightKg * item.quantity, 0)
-        )
-      : null;
-    const totalPackedWeightKg =
-      totalProductWeightKg !== null
-        ? roundWeightKg(totalProductWeightKg * PACKAGING_MULTIPLIER)
-        : null;
-
-    return {
-      totalProductWeightKg,
-      totalPackedWeightKg,
-      isHeavyParcel: false,
-      isPallet: true,
-      rawRelayShippingCost: null,
-      relayShippingCost: null,
-      homeShippingCost: null,
-      heavyShippingCost: null,
-      heavyParcelCount: 0,
-      heavyPerParcelPackedWeightKg: null,
-      qualifiesFreeRelay: false,
-      remainingForFreeRelay,
-    };
-  }
-
-  // Known weight always takes precedence over any static shippingNote mentioning "palette"
-  if (allHaveWeight) {
-    const totalProductWeightKg = roundWeightKg(
-      cart.reduce((sum, item) => sum + item.product.weightKg * item.quantity, 0)
-    );
-    const totalPackedWeightKg = roundWeightKg(totalProductWeightKg * PACKAGING_MULTIPLIER);
-    const tier = calculateShippingFromPackedWeight(totalPackedWeightKg);
-
-    if (tier) {
-      const qualifiesFreeRelay = cartSubtotal >= freeRelayThreshold;
-      return {
-        totalProductWeightKg,
-        totalPackedWeightKg,
-        isHeavyParcel: false,
-        isPallet: false,
-        tierLabel: tier.label,
-        rawRelayShippingCost: tier.relayPrice,
-        relayShippingCost: qualifiesFreeRelay ? 0 : tier.relayPrice,
-        homeShippingCost: tier.homePrice,
-        heavyShippingCost: null,
-        heavyParcelCount: 1,
-        heavyPerParcelPackedWeightKg: totalPackedWeightKg,
-        qualifiesFreeRelay,
-        remainingForFreeRelay,
-      };
+  for (const item of cart) {
+    const unitWeights = resolveProductUnitWeightsKg(item.product);
+    if (unitWeights && unitWeights.length > 0) {
+      for (let q = 0; q < item.quantity; q++) {
+        for (const unitKg of unitWeights) {
+          totalProductWeightKg += unitKg;
+          const packedKg = roundWeightKg(unitKg * PACKAGING_MULTIPLIER);
+          totalPackedWeightKg += packedKg;
+          if (packedKg <= PARCEL_MAX_WEIGHT_KG) {
+            mrPackedWeights.push(packedKg);
+          } else {
+            cocolisPackedWeights.push(packedKg);
+          }
+        }
+      }
+    } else {
+      allHaveWeight = false;
+      const hasLegacyRelay = typeof item.product.shippingRelayPrice === 'number';
+      const hasLegacyHome = typeof item.product.shippingHomePrice === 'number';
+      if (hasLegacyRelay || hasLegacyHome) {
+        if (hasLegacyRelay) {
+          legacyRelayPrices.push(item.product.shippingRelayPrice);
+        }
+        if (hasLegacyHome) {
+          legacyHomePrices.push(item.product.shippingHomePrice);
+        }
+      } else {
+        unknownCocolisCount += item.quantity;
+      }
     }
-
-    const multiHeavy = calculateMultiHeavyShippingFromPackedWeight(totalPackedWeightKg);
-    if (multiHeavy) {
-      return {
-        totalProductWeightKg,
-        totalPackedWeightKg,
-        isHeavyParcel: true,
-        isPallet: false,
-        tierLabel: multiHeavy.tier.label,
-        rawRelayShippingCost: null,
-        relayShippingCost: null,
-        homeShippingCost: null,
-        heavyShippingCost: multiHeavy.totalPrice,
-        heavyParcelCount: multiHeavy.parcelCount,
-        heavyPerParcelPackedWeightKg: multiHeavy.perParcelPackedWeightKg,
-        qualifiesFreeRelay: false,
-        remainingForFreeRelay,
-      };
-    }
-
-    return {
-      totalProductWeightKg,
-      totalPackedWeightKg,
-      isHeavyParcel: false,
-      isPallet: true,
-      rawRelayShippingCost: null,
-      relayShippingCost: null,
-      homeShippingCost: null,
-      heavyShippingCost: null,
-      heavyParcelCount: 0,
-      heavyPerParcelPackedWeightKg: null,
-      qualifiesFreeRelay: false,
-      remainingForFreeRelay,
-    };
   }
 
-  // Fallback only when at least one item has an unknown weight
-  const hasUnknownWeightPalletItem = cart.some(
-    (item) =>
-      !(typeof item.product.weightKg === 'number' && item.product.weightKg > 0) &&
-      item.product.shippingRelayPrice === undefined &&
-      item.product.shippingHomePrice === undefined &&
-      Boolean(item.product.shippingNote && item.product.shippingNote.toLowerCase().includes('palette'))
+  const mrPacking = packMondialRelayParcels(mrPackedWeights);
+  const cocolisKnownWeightKg = roundWeightKg(
+    cocolisPackedWeights.reduce((sum, w) => sum + w, 0)
   );
+  const cocolisItemCount = cocolisPackedWeights.length + unknownCocolisCount;
+  const hasCocolis = cocolisItemCount > 0;
+  const cocolisWeightKg = unknownCocolisCount > 0 ? null : cocolisKnownWeightKg;
 
-  if (hasUnknownWeightPalletItem) {
-    return {
-      totalProductWeightKg: null,
-      totalPackedWeightKg: null,
-      isHeavyParcel: false,
-      isPallet: true,
-      rawRelayShippingCost: null,
-      relayShippingCost: null,
-      homeShippingCost: null,
-      heavyShippingCost: null,
-      heavyParcelCount: 0,
-      heavyPerParcelPackedWeightKg: null,
-      qualifiesFreeRelay: false,
-      remainingForFreeRelay,
-    };
+  let mondialRelayParcelCount = mrPacking.parcelCount;
+  let rawRelayShippingCost =
+    mrPacking.parcelCount > 0 ? mrPacking.relaySum : null;
+  let homeShippingCost =
+    mrPacking.parcelCount > 0 ? mrPacking.homeSum : null;
+
+  if (legacyRelayPrices.length > 0) {
+    const legacyRelayMax = Math.max(...legacyRelayPrices);
+    rawRelayShippingCost =
+      Math.round(((rawRelayShippingCost ?? 0) + legacyRelayMax) * 100) / 100;
+    mondialRelayParcelCount += 1;
+  }
+  if (legacyHomePrices.length > 0) {
+    const legacyHomeMax = Math.max(...legacyHomePrices);
+    homeShippingCost =
+      Math.round(((homeShippingCost ?? 0) + legacyHomeMax) * 100) / 100;
   }
 
-  const allHaveRelay = cart.every((i) => typeof i.product.shippingRelayPrice === 'number');
-  const allHaveHome = cart.every((i) => typeof i.product.shippingHomePrice === 'number');
-  const rawRelayShippingCost = allHaveRelay
-    ? Math.max(...cart.map((i) => i.product.shippingRelayPrice))
-    : null;
-  const homeShippingCost = allHaveHome
-    ? Math.max(...cart.map((i) => i.product.shippingHomePrice))
-    : null;
   const qualifiesFreeRelay =
     rawRelayShippingCost !== null && cartSubtotal >= freeRelayThreshold;
+  const relayShippingCost =
+    rawRelayShippingCost === null
+      ? null
+      : qualifiesFreeRelay
+        ? 0
+        : rawRelayShippingCost;
 
   return {
-    totalProductWeightKg: null,
-    totalPackedWeightKg: null,
-    isHeavyParcel: false,
-    isPallet: rawRelayShippingCost === null && homeShippingCost === null,
+    totalProductWeightKg: allHaveWeight ? roundWeightKg(totalProductWeightKg) : null,
+    totalPackedWeightKg: allHaveWeight ? roundWeightKg(totalPackedWeightKg) : null,
+    mondialRelayWeightKg: mrPacking.totalPackedKg,
+    mondialRelayParcelCount,
+    mondialRelayParcels: mrPacking.parcels,
+    hasCocolis,
+    cocolisWeightKg,
+    cocolisItemCount,
+    tierLabel:
+      mrPacking.parcelCount === 1 ? mrPacking.parcels[0].tier.label : undefined,
     rawRelayShippingCost,
-    relayShippingCost:
-      rawRelayShippingCost === null ? null : qualifiesFreeRelay ? 0 : rawRelayShippingCost,
+    relayShippingCost,
     homeShippingCost,
-    heavyShippingCost: null,
-    heavyParcelCount: 0,
-    heavyPerParcelPackedWeightKg: null,
     qualifiesFreeRelay,
     remainingForFreeRelay,
   };

@@ -7,8 +7,7 @@ import { checkMelLocation } from '../utils/melValidation';
 import {
   FREE_RELAY_THRESHOLD_EUR,
   CHRISTMAS_DISCOUNT_THRESHOLD_EUR,
-  HEAVY_PARCEL_MAX_WEIGHT_KG,
-  PALLET_SHIPPING_NOTE,
+  COCOLIS_SHIPPING_NOTE,
   calculateCartShipping,
   calculateShippingFromProductWeight,
   formatWeightKg,
@@ -265,6 +264,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
   const [orderError, setOrderError] = useState('');
   const [gtaConsole, setGtaConsole] = useState<GtaConsoleChoice | ''>('');
   const [selectedRelayPoint, setSelectedRelayPoint] = useState<SelectedRelayPoint | null>(null);
+  const [cocolisAccepted, setCocolisAccepted] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -490,38 +490,47 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
   const {
     totalProductWeightKg,
     totalPackedWeightKg,
-    isHeavyParcel,
-    isPallet: isCartPallet,
+    mondialRelayWeightKg,
+    mondialRelayParcelCount,
+    hasCocolis,
+    cocolisWeightKg,
     tierLabel: cartTierLabel,
     rawRelayShippingCost,
     relayShippingCost,
     homeShippingCost,
-    heavyShippingCost,
-    heavyParcelCount,
-    heavyPerParcelPackedWeightKg,
     qualifiesFreeRelay,
     remainingForFreeRelay,
   } = cartShipping;
 
-  const heavyDeliveryLabel = `Livraison domicile transporteur – ${heavyParcelCount} colis (${formatWeightKg(totalPackedWeightKg ?? 0)})`;
-
   useEffect(() => {
-    if (isHeavyParcel) {
-      setDeliveryMode((prev) => (prev === 'pickup' || prev === 'heavy' ? prev : 'heavy'));
-    } else if (isCartPallet) {
-      setDeliveryMode((prev) => (prev === 'pickup' || prev === 'home' ? prev : 'home'));
+    if (hasCocolis) {
+      setDeliveryMode((prev) => {
+        if (prev === 'pickup') return 'pickup';
+        if (mondialRelayParcelCount === 0) return 'home_cocolis';
+        if (prev === 'home' || prev === 'home_cocolis') return 'home_cocolis';
+        return 'relay_cocolis';
+      });
     } else {
-      setDeliveryMode((prev) => (prev === 'heavy' ? 'relay' : prev));
+      setCocolisAccepted(false);
+      setDeliveryMode((prev) => {
+        if (prev === 'relay_cocolis') return 'relay';
+        if (prev === 'home_cocolis') return 'home';
+        return prev;
+      });
     }
-  }, [isHeavyParcel, isCartPallet]);
+  }, [hasCocolis, mondialRelayParcelCount]);
 
   const selectedShippingCost: number | null =
     deliveryMode === 'pickup'
       ? 0
-      : deliveryMode === 'heavy'
-        ? heavyShippingCost
-        : deliveryMode === 'relay'
+      : deliveryMode === 'relay' || deliveryMode === 'relay_cocolis'
+        ? mondialRelayParcelCount > 0
           ? relayShippingCost
+          : 0
+        : deliveryMode === 'home_cocolis'
+          ? mondialRelayParcelCount > 0
+            ? homeShippingCost
+            : 0
           : homeShippingCost;
 
   const cartTotal =
@@ -592,14 +601,19 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
   };
 
   const isRelaySelectionRequired =
-    !isHeavyParcel && !isCartPallet && deliveryMode === 'relay' && relayShippingCost !== null;
+    (deliveryMode === 'relay' || deliveryMode === 'relay_cocolis') &&
+    mondialRelayParcelCount > 0 &&
+    relayShippingCost !== null;
   const isRelayMissing = isRelaySelectionRequired && !selectedRelayPoint;
+  const isCocolisConfirmationRequired = hasCocolis && deliveryMode !== 'pickup';
+  const isCocolisMissing = isCocolisConfirmationRequired && !cocolisAccepted;
 
   const canPayWithStripe =
     stripeEnabled &&
     (deliveryMode === 'pickup' ||
-      (deliveryMode === 'relay' && !isHeavyParcel && !isCartPallet) ||
-      (deliveryMode === 'heavy' && isHeavyParcel)) &&
+      (deliveryMode === 'relay' && !hasCocolis && mondialRelayParcelCount > 0) ||
+      (deliveryMode === 'relay_cocolis' && hasCocolis && mondialRelayParcelCount > 0) ||
+      (deliveryMode === 'home_cocolis' && hasCocolis)) &&
     selectedShippingCost !== null;
 
   const validateCheckoutForm = (): string | null => {
@@ -617,14 +631,17 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       return 'Veuillez saisir une adresse email valide.';
     }
     if (!orderForm.city.trim()) {
-      return deliveryMode === 'relay'
+      return deliveryMode === 'relay' || (deliveryMode === 'relay_cocolis' && mondialRelayParcelCount > 0)
         ? 'Veuillez indiquer votre ville, code postal ou Point Relais Mondial Relay.'
-        : deliveryMode === 'heavy' || deliveryMode === 'home'
+        : deliveryMode === 'home' || deliveryMode === 'home_cocolis'
           ? 'Veuillez indiquer votre adresse complète, code postal et ville de livraison.'
           : 'Veuillez indiquer votre ville ou adresse de livraison/retrait.';
     }
     if (isRelayMissing) {
       return 'Veuillez sélectionner ou saisir votre Point Relais Mondial Relay avant de valider.';
+    }
+    if (isCocolisMissing) {
+      return 'Veuillez cocher la case confirmant que la livraison des articles lourds sera facturée séparément sur devis (Cocolis).';
     }
     if (deliveryMode === 'pickup' && melCheck.status !== 'in_mel') {
       return (
@@ -646,33 +663,42 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       )
       .join('\n');
 
+    const mrCostLabel =
+      relayShippingCost !== null
+        ? relayShippingCost === 0
+          ? 'OFFERT dès 150 €*'
+          : formatEuro(relayShippingCost)
+        : 'Sur devis';
+
+    const cocolisDetail = hasCocolis
+      ? ` + Cocolis (${cocolisWeightKg !== null ? `${formatWeightKg(cocolisWeightKg)} emballés · ` : ''}devis sous 24 h)`
+      : '';
+
     const deliveryLabel =
       deliveryMode === 'pickup'
         ? 'Remise en main propre (Métropole Lilloise — 0 €)'
-        : deliveryMode === 'heavy'
-          ? `${heavyDeliveryLabel} (${
-              heavyShippingCost !== null ? formatEuro(heavyShippingCost) : 'Sur devis'
-            })`
-          : deliveryMode === 'relay'
-            ? `Point Relais Mondial Relay (${
-                relayShippingCost !== null
-                  ? relayShippingCost === 0
-                    ? 'OFFERT dès 150 €*'
-                    : formatEuro(relayShippingCost)
-                  : 'Sur devis'
-              })`
-            : isCartPallet
-              ? 'Livraison sur palette, devis sous 24 h'
-              : `Livraison à domicile (${homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})`;
+        : deliveryMode === 'relay_cocolis'
+          ? `Point Relais Mondial Relay – ${mondialRelayParcelCount} colis (${mrCostLabel})${cocolisDetail}`
+          : deliveryMode === 'home_cocolis'
+            ? mondialRelayParcelCount > 0
+              ? `Domicile Mondial Relay – ${mondialRelayParcelCount} colis (${homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})${cocolisDetail}`
+              : `Livraison via Cocolis (${cocolisWeightKg !== null ? `${formatWeightKg(cocolisWeightKg)} emballés · ` : ''}devis sous 24 h)`
+            : deliveryMode === 'relay'
+              ? `Point Relais Mondial Relay${mondialRelayParcelCount > 1 ? ` – ${mondialRelayParcelCount} colis` : ''} (${mrCostLabel})`
+              : `Livraison à domicile Mondial Relay${mondialRelayParcelCount > 1 ? ` – ${mondialRelayParcelCount} colis` : ''} (${homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'})`;
 
     const gtaGiftSummary = gtaUnlocked
       ? `\nCADEAU : GTA 6 offert – console : ${gtaConsole}`
       : '';
 
     const relayPointLine =
-      deliveryMode === 'relay' && selectedRelayPoint
+      isRelaySelectionRequired && selectedRelayPoint
         ? `\nPOINT RELAIS : ${formatRelayPointSummary(selectedRelayPoint)}`
         : '';
+
+    const cocolisLine = isCocolisConfirmationRequired
+      ? `\nCOCOLIS ARTICLES LOURDS : Devis à envoyer sous 24 h (${cocolisWeightKg !== null ? `${formatWeightKg(cocolisWeightKg)} emballés` : 'poids sur devis'})`
+      : '';
 
     const messagePrefix = stripeHeaderPrefix ? `${stripeHeaderPrefix}\n\n` : '';
 
@@ -688,7 +714,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
     formPayload.append('email', orderForm.email.trim());
     formPayload.append('cityPostalCode', orderForm.city.trim());
     formPayload.append('deliveryMode', deliveryLabel);
-    if (deliveryMode === 'relay' && selectedRelayPoint) {
+    if (isRelaySelectionRequired && selectedRelayPoint) {
       formPayload.append('relayPoint', formatRelayPointSummary(selectedRelayPoint));
     }
     if (gtaUnlocked && gtaConsole) {
@@ -704,9 +730,9 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             : ''
       } · Livraison: ${deliveryLabel} · Total: ${
         selectedShippingCost !== null
-          ? formatEuro(cartTotal)
+          ? `${formatEuro(cartTotal)}${isCocolisConfirmationRequired ? ' + devis Cocolis sous 24 h' : ''}`
           : `${formatEuro(cartSubtotal - christmasDiscount)} + frais sur devis`
-      })${relayPointLine}${gtaGiftSummary}\n\nArticles:\n${itemsSummary}\n\nRemarques client: ${orderForm.notes || 'Aucune'}`
+      })${relayPointLine}${cocolisLine}${gtaGiftSummary}\n\nArticles:\n${itemsSummary}\n\nRemarques client: ${orderForm.notes || 'Aucune'}`
     );
 
     await fetch('https://formbold.com/s/oeYw5', {
@@ -739,6 +765,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
       setCart([]);
       setGtaConsole('');
       setSelectedRelayPoint(null);
+      setCocolisAccepted(false);
     }
   };
 
@@ -753,7 +780,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
 
     if (!canPayWithStripe) {
       setOrderError(
-        'Le paiement en ligne par carte est disponible pour le Point Relais (≤ 30 kg), la livraison à domicile par transporteur (> 30 kg emballés, hors palette) ou la remise en main propre.'
+        'Le paiement en ligne par carte est disponible pour le Point Relais Mondial Relay, la livraison mixte Mondial Relay + Cocolis ou la remise en main propre.'
       );
       return;
     }
@@ -781,7 +808,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
             quantity: item.quantity,
           })),
           deliveryMode,
-          relayPoint: deliveryMode === 'relay' ? selectedRelayPoint : undefined,
+          relayPoint: isRelaySelectionRequired ? selectedRelayPoint : undefined,
+          cocolisAccepted: isCocolisConfirmationRequired ? cocolisAccepted : undefined,
           customer: {
             fullName: orderForm.fullName.trim(),
             email: orderForm.email.trim(),
@@ -1062,7 +1090,15 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
         const displayedWeightKg = activeVariant?.weightKg ?? routeProduct.weightKg;
         const computedShipping =
           displayedWeightKg !== undefined
-            ? calculateShippingFromProductWeight(displayedWeightKg, Boolean(routeProduct.isPack))
+            ? calculateShippingFromProductWeight(
+                activeVariant
+                  ? {
+                      sku: activeVariant.sku,
+                      isPack: Boolean(routeProduct.isPack),
+                      weightKg: displayedWeightKg,
+                    }
+                  : routeProduct
+              )
             : null;
         const pageRelayPrice = computedShipping
           ? computedShipping.relayPrice
@@ -1071,14 +1107,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
           ? computedShipping.homePrice
           : routeProduct.shippingHomePrice;
         const pageShippingNote = computedShipping
-          ? computedShipping.isPallet
-            ? PALLET_SHIPPING_NOTE
-            : computedShipping.isHeavyParcel
-              ? (computedShipping.parcelCount ?? 1) > 1
-                ? 'Livraison à domicile en plusieurs colis (transporteur)'
-                : 'Livraison à domicile par transporteur (Boxtal)'
-              : undefined
-          : routeProduct.shippingNote;
+          ? computedShipping.hasCocolis
+            ? computedShipping.hasMondialRelay
+              ? `+ Articles lourds (${formatWeightKg(computedShipping.cocolisWeightKg)}) : Livraison via Cocolis (devis sous 24 h)`
+              : COCOLIS_SHIPPING_NOTE
+            : undefined
+          : routeProduct.shippingNote
+            ? COCOLIS_SHIPPING_NOTE
+            : undefined;
         const modulesList = activeVariant?.moduleDetails ?? routeProduct.moduleDetails;
         const isNightGarageRoute = isGtaPromoPackId(routeProduct.id);
 
@@ -1592,19 +1628,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           Livraison :
                         </strong>{' '}
                         Main propre MEL : 0 €
-                        {pageShippingNote && (
-                          <span>
-                            {' · '}
-                            <strong
-                              className={isNightGarageRoute ? 'text-[#22e4ff]' : 'text-amber-300'}
-                            >
-                              {pageShippingNote}
-                            </strong>
-                          </span>
-                        )}
                         {pageRelayPrice !== undefined && (
                           <span>
-                            {' · '}Point Relais :{' '}
+                            {' · '}Point Relais
+                            {(computedShipping?.mondialRelayParcelCount ?? 0) > 1
+                              ? ` (${computedShipping?.mondialRelayParcelCount} colis)`
+                              : ''}{' '}
+                            :{' '}
                             {pageRelayPrice === 0 || displayedPrice >= 150 ? (
                               <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
                             ) : (
@@ -1619,14 +1649,24 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         {pageHomePrice !== undefined && (
                           <span>
                             {' · '}
-                            {computedShipping?.isHeavyParcel && (computedShipping.parcelCount ?? 1) > 1
-                              ? `Domicile (${computedShipping.parcelCount} colis)`
+                            {(computedShipping?.mondialRelayParcelCount ?? 0) > 1
+                              ? `Domicile (${computedShipping?.mondialRelayParcelCount} colis)`
                               : 'Domicile'}{' '}
                             :{' '}
                             <strong
                               className={isNightGarageRoute ? 'text-[#ff6ec7]' : 'text-amber-300'}
                             >
                               {formatEuro(pageHomePrice)}
+                            </strong>
+                          </span>
+                        )}
+                        {pageShippingNote && (
+                          <span>
+                            {' · '}
+                            <strong
+                              className={isNightGarageRoute ? 'text-[#22e4ff]' : 'text-amber-300'}
+                            >
+                              {pageShippingNote}
                             </strong>
                           </span>
                         )}
@@ -1682,8 +1722,12 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     onClick={() => {
                       const variantWeight = activeVariant?.weightKg ?? routeProduct.weightKg;
                       const variantShipping =
-                        variantWeight !== undefined
-                          ? calculateShippingFromProductWeight(variantWeight, Boolean(routeProduct.isPack))
+                        variantWeight !== undefined && activeVariant
+                          ? calculateShippingFromProductWeight({
+                              sku: activeVariant.sku,
+                              isPack: Boolean(routeProduct.isPack),
+                              weightKg: variantWeight,
+                            })
                           : null;
                       const itemToCart: ToolProduct = activeVariant
                         ? {
@@ -1704,9 +1748,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               ? variantShipping.homePrice
                               : routeProduct.shippingHomePrice,
                             shippingNote: variantShipping
-                              ? variantShipping.isPallet
-                                ? PALLET_SHIPPING_NOTE
-                                : undefined
+                              ? variantShipping.shippingNote
                               : routeProduct.shippingNote,
                             warranty: activeVariant.warranty,
                             image: activeVariant.image,
@@ -2668,7 +2710,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           {(() => {
                             const cardWeightShipping =
                               typeof product.weightKg === 'number' && product.weightKg > 0
-                                ? calculateShippingFromProductWeight(product.weightKg, Boolean(product.isPack))
+                                ? calculateShippingFromProductWeight(product)
                                 : null;
                             const cardRelayPrice = cardWeightShipping
                               ? cardWeightShipping.relayPrice
@@ -2677,10 +2719,15 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                               ? cardWeightShipping.homePrice
                               : product.shippingHomePrice;
                             const cardShippingNote = cardWeightShipping
-                              ? cardWeightShipping.isPallet
-                                ? PALLET_SHIPPING_NOTE
+                              ? cardWeightShipping.hasCocolis
+                                ? cardWeightShipping.hasMondialRelay
+                                  ? `+ Cocolis (${formatWeightKg(cardWeightShipping.cocolisWeightKg)}, devis 24 h)`
+                                  : COCOLIS_SHIPPING_NOTE
                                 : undefined
-                              : product.shippingNote;
+                              : product.shippingNote
+                                ? COCOLIS_SHIPPING_NOTE
+                                : undefined;
+                            const mrParcelCount = cardWeightShipping?.mondialRelayParcelCount ?? 0;
 
                             if (
                               cardRelayPrice === undefined &&
@@ -2693,10 +2740,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             return (
                               <p className="text-[11px] text-neutral-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                                 <Truck className="w-3 h-3 text-amber-400 shrink-0" />
-                                {cardRelayPrice !== undefined ? (
+                                {cardRelayPrice !== undefined && (
                                   <>
                                     <span>
-                                      Point Relais :{' '}
+                                      Point Relais{mrParcelCount > 1 ? ` (${mrParcelCount} colis)` : ''} :{' '}
                                       {cardRelayPrice === 0 || product.price >= 150 ? (
                                         <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
                                       ) : (
@@ -2711,7 +2758,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                           ·
                                         </span>
                                         <span>
-                                          Domicile :{' '}
+                                          Domicile{mrParcelCount > 1 ? ` (${mrParcelCount} colis)` : ''} :{' '}
                                           <strong className="text-neutral-200 tabular-nums">
                                             {formatEuro(cardHomePrice)}
                                           </strong>
@@ -2719,18 +2766,16 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                       </>
                                     )}
                                   </>
-                                ) : cardWeightShipping?.isHeavyParcel && cardHomePrice !== undefined ? (
-                                  <span>
-                                    {(cardWeightShipping.parcelCount ?? 1) > 1
-                                      ? `Livraison à domicile en plusieurs colis (transporteur) · ${cardWeightShipping.parcelCount} colis`
-                                      : 'Transporteur domicile (Boxtal)'}{' '}
-                                    :{' '}
-                                    <strong className="text-neutral-200 tabular-nums">
-                                      {formatEuro(cardHomePrice)}
-                                    </strong>
-                                  </span>
-                                ) : (
-                                  cardShippingNote && <span>{cardShippingNote}</span>
+                                )}
+                                {cardShippingNote && (
+                                  <>
+                                    {cardRelayPrice !== undefined && (
+                                      <span aria-hidden="true" className="text-neutral-600">
+                                        ·
+                                      </span>
+                                    )}
+                                    <span className="text-amber-300 font-medium">{cardShippingNote}</span>
+                                  </>
                                 )}
                               </p>
                             );
@@ -3310,7 +3355,15 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         const displayedWeightKg = activeVariant?.weightKg ?? activeProduct.weightKg;
                         const computedShipping =
                           displayedWeightKg !== undefined
-                            ? calculateShippingFromProductWeight(displayedWeightKg, Boolean(activeProduct.isPack))
+                            ? calculateShippingFromProductWeight(
+                                activeVariant
+                                  ? {
+                                      sku: activeVariant.sku,
+                                      isPack: Boolean(activeProduct.isPack),
+                                      weightKg: displayedWeightKg,
+                                    }
+                                  : activeProduct
+                              )
                             : null;
                         const modalRelayPrice = computedShipping
                           ? computedShipping.relayPrice
@@ -3319,14 +3372,14 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           ? computedShipping.homePrice
                           : activeProduct.shippingHomePrice;
                         const modalShippingNote = computedShipping
-                          ? computedShipping.isPallet
-                            ? PALLET_SHIPPING_NOTE
-                            : computedShipping.isHeavyParcel
-                              ? (computedShipping.parcelCount ?? 1) > 1
-                                ? 'Livraison à domicile en plusieurs colis (transporteur)'
-                                : 'Livraison à domicile par transporteur (Boxtal)'
-                              : undefined
-                          : activeProduct.shippingNote;
+                          ? computedShipping.hasCocolis
+                            ? computedShipping.hasMondialRelay
+                              ? `+ Articles lourds (${formatWeightKg(computedShipping.cocolisWeightKg)}) : Livraison via Cocolis (devis sous 24 h)`
+                              : COCOLIS_SHIPPING_NOTE
+                            : undefined
+                          : activeProduct.shippingNote
+                            ? COCOLIS_SHIPPING_NOTE
+                            : undefined;
 
                         return (
                           (activeProduct.compatibility ||
@@ -3397,21 +3450,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                     Livraison :
                                   </strong>{' '}
                                   <span>Main propre MEL : 0 €</span>
-                                  {modalShippingNote && (
-                                    <span>
-                                      {' · '}
-                                      <strong
-                                        className={
-                                          isNightGarageModal ? 'text-[#22e4ff]' : 'text-amber-300'
-                                        }
-                                      >
-                                        {modalShippingNote}
-                                      </strong>
-                                    </span>
-                                  )}
                                   {modalRelayPrice !== undefined && (
                                     <span>
-                                      {' · '}Point Relais Mondial Relay :{' '}
+                                      {' · '}Point Relais Mondial Relay
+                                      {(computedShipping?.mondialRelayParcelCount ?? 0) > 1
+                                        ? ` (${computedShipping?.mondialRelayParcelCount} colis)`
+                                        : ''}{' '}
+                                      :{' '}
                                       {modalRelayPrice === 0 || displayedPrice >= 150 ? (
                                         <strong className="text-emerald-400">OFFERT (≥ 150 €*)</strong>
                                       ) : (
@@ -3431,8 +3476,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                   {modalHomePrice !== undefined && (
                                     <span>
                                       {' · '}
-                                      {computedShipping?.isHeavyParcel && (computedShipping.parcelCount ?? 1) > 1
-                                        ? `Domicile (${computedShipping.parcelCount} colis)`
+                                      {(computedShipping?.mondialRelayParcelCount ?? 0) > 1
+                                        ? `Domicile (${computedShipping?.mondialRelayParcelCount} colis)`
                                         : 'À domicile'}{' '}
                                       :{' '}
                                       <strong
@@ -3441,6 +3486,18 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                         }`}
                                       >
                                         {formatEuro(modalHomePrice)}
+                                      </strong>
+                                    </span>
+                                  )}
+                                  {modalShippingNote && (
+                                    <span>
+                                      {' · '}
+                                      <strong
+                                        className={
+                                          isNightGarageModal ? 'text-[#22e4ff]' : 'text-amber-300'
+                                        }
+                                      >
+                                        {modalShippingNote}
                                       </strong>
                                     </span>
                                   )}
@@ -3499,8 +3556,12 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         onClick={() => {
                           const variantWeight = activeVariant?.weightKg ?? activeProduct.weightKg;
                           const variantShipping =
-                            variantWeight !== undefined
-                              ? calculateShippingFromProductWeight(variantWeight, Boolean(activeProduct.isPack))
+                            variantWeight !== undefined && activeVariant
+                              ? calculateShippingFromProductWeight({
+                                  sku: activeVariant.sku,
+                                  isPack: Boolean(activeProduct.isPack),
+                                  weightKg: variantWeight,
+                                })
                               : null;
                           const itemToCart: ToolProduct = activeVariant
                             ? {
@@ -3521,9 +3582,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                                   ? variantShipping.homePrice
                                   : activeProduct.shippingHomePrice,
                                 shippingNote: variantShipping
-                                  ? variantShipping.isPallet
-                                    ? PALLET_SHIPPING_NOTE
-                                    : undefined
+                                  ? variantShipping.shippingNote
                                   : activeProduct.shippingNote,
                                 warranty: activeVariant.warranty,
                                 image: activeVariant.image,
@@ -3694,7 +3753,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     ))}
                   </div>
 
-                  {/* Free Point Relais Progress Banner (150 €* threshold) / Heavy & Pallet Info */}
+                  {/* Free Point Relais Progress Banner (150 €* threshold) & Cocolis Info */}
                   <div
                     className={`p-3.5 rounded-2xl border space-y-2 ${
                       qualifiesFreeRelay
@@ -3708,41 +3767,48 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                           qualifiesFreeRelay ? 'text-emerald-400' : 'text-amber-400'
                         }`}
                       />
-                      {isHeavyParcel ? (
-                        <p className="text-neutral-200 leading-snug">
-                          <strong className="text-white">{heavyDeliveryLabel}</strong> :{' '}
-                          <strong className="text-amber-300 tabular-nums">
-                            {formatEuro(heavyShippingCost ?? 0)}
-                          </strong>
-                          {heavyParcelCount > 1 && heavyPerParcelPackedWeightKg !== null && (
-                            <span className="text-neutral-400">
-                              {' '}
-                              ({heavyParcelCount} colis de ~{formatWeightKg(heavyPerParcelPackedWeightKg)} · tranche {cartTierLabel})
-                            </span>
-                          )}
-                          .
-                        </p>
-                      ) : rawRelayShippingCost === null ? (
-                        <p className="text-neutral-300 leading-snug">
-                          <strong className="text-white">Livraison sur palette, devis sous 24 h</strong>{' '}
-                          ({totalPackedWeightKg !== null && totalPackedWeightKg > HEAVY_PARCEL_MAX_WEIGHT_KG
-                            ? `article indivisible > 65 kg · total emballé ~${formatWeightKg(totalPackedWeightKg)} · `
-                            : ''}
-                          {PALLET_SHIPPING_NOTE}). Le retrait sur place (MEL) reste payable en ligne.
-                        </p>
-                      ) : qualifiesFreeRelay ? (
-                        <p className="text-emerald-300 font-semibold leading-snug">
-                          Livraison Point Relais Mondial Relay offerte débloquée (dès 150 €*) !
-                        </p>
-                      ) : (
-                        <p className="text-neutral-200 leading-snug">
-                          Plus que{' '}
-                          <strong className="text-amber-300 tabular-nums">
-                            {formatEuro(remainingForFreeRelay)}
-                          </strong>{' '}
-                          pour débloquer le <strong className="text-emerald-400">Point Relais OFFERT</strong> (dès 150 €*).
-                        </p>
-                      )}
+                      <div className="space-y-1">
+                        {mondialRelayParcelCount > 0 &&
+                          (qualifiesFreeRelay ? (
+                            <p className="text-emerald-300 font-semibold leading-snug">
+                              Livraison Point Relais Mondial Relay offerte débloquée (dès 150 €*
+                              {mondialRelayParcelCount > 1
+                                ? ` · ${mondialRelayParcelCount} colis`
+                                : ''}
+                              ) !
+                            </p>
+                          ) : (
+                            <p className="text-neutral-200 leading-snug">
+                              Plus que{' '}
+                              <strong className="text-amber-300 tabular-nums">
+                                {formatEuro(remainingForFreeRelay)}
+                              </strong>{' '}
+                              pour débloquer le <strong className="text-emerald-400">Point Relais OFFERT</strong> (dès 150 €*
+                              {mondialRelayParcelCount > 1
+                                ? ` · ${mondialRelayParcelCount} colis`
+                                : ''}
+                              ).
+                            </p>
+                          ))}
+
+                        {hasCocolis && (
+                          <p className="text-amber-200 leading-snug">
+                            <strong className="text-amber-300">
+                              {mondialRelayParcelCount > 0 ? '+ ' : ''}
+                              Livraison Cocolis des articles lourds (
+                              {cocolisWeightKg !== null
+                                ? formatWeightKg(cocolisWeightKg)
+                                : 'sur devis'}
+                              ) : devis envoyé sous 24 h
+                            </strong>
+                            {mondialRelayParcelCount === 0 && (
+                              <span className="text-neutral-300 block text-[11px] mt-0.5">
+                                {COCOLIS_SHIPPING_NOTE}. Le retrait sur place (MEL) reste gratuit.
+                              </span>
+                            )}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     {rawRelayShippingCost !== null && (
                       <div className="h-1.5 w-full rounded-full bg-neutral-950 overflow-hidden">
@@ -3760,13 +3826,13 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       <p className="text-[11px] text-neutral-400">
                         Poids panier : <strong className="text-neutral-200">{formatWeightKg(totalProductWeightKg)}</strong>{' '}
                         · ~<strong className="text-neutral-200">{formatWeightKg(totalPackedWeightKg)}</strong> emballé (+10 %
-                        {isHeavyParcel && heavyParcelCount > 1
-                          ? ` · ${heavyParcelCount} colis de ~${formatWeightKg(heavyPerParcelPackedWeightKg ?? 0)} · tranche ${cartTierLabel}`
-                          : cartTierLabel
-                            ? ` · tranche ${cartTierLabel}`
-                            : isCartPallet
-                              ? ' · palette (article > 65 kg)'
-                              : ''})
+                        {mondialRelayParcelCount > 0
+                          ? ` · Mondial Relay : ${mondialRelayParcelCount} colis (${formatWeightKg(mondialRelayWeightKg)}${cartTierLabel ? `, tranche ${cartTierLabel}` : ''})`
+                          : ''}
+                        {hasCocolis && cocolisWeightKg !== null
+                          ? ` · Cocolis : ${formatWeightKg(cocolisWeightKg)}`
+                          : ''}
+                        )
                       </p>
                     )}
                   </div>
@@ -3777,7 +3843,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       Mode de livraison / réception
                     </span>
                     <div className="space-y-2">
-                      {!isHeavyParcel && !isCartPallet && (
+                      {!hasCocolis && (
                         <>
                           <button
                             type="button"
@@ -3789,7 +3855,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             }`}
                           >
                             <div>
-                              <strong className="block text-white">Point Relais · Mondial Relay</strong>
+                              <strong className="block text-white">
+                                Point Relais · Mondial Relay
+                                {mondialRelayParcelCount > 1 ? ` (${mondialRelayParcelCount} colis)` : ''}
+                              </strong>
                               <span className="text-[11px] text-neutral-400">
                                 Offert dès 150 €* d’achat (*colis ≤ 30 kg emballés)
                               </span>
@@ -3817,7 +3886,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             }`}
                           >
                             <div>
-                              <strong className="block text-white">Livraison à domicile</strong>
+                              <strong className="block text-white">
+                                Livraison à domicile · Mondial Relay
+                                {mondialRelayParcelCount > 1 ? ` (${mondialRelayParcelCount} colis)` : ''}
+                              </strong>
                               <span className="text-[11px] text-neutral-400">
                                 Colis livré directement chez vous
                               </span>
@@ -3829,52 +3901,91 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         </>
                       )}
 
-                      {isHeavyParcel && (
-                        <button
-                          type="button"
-                          onClick={() => setDeliveryMode('heavy')}
-                          className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                            deliveryMode === 'heavy'
-                              ? 'bg-amber-400/10 border-amber-400 text-white'
-                              : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
-                          }`}
-                        >
-                          <div>
-                            <strong className="block text-white">
-                              {heavyDeliveryLabel}
-                            </strong>
-                            <span className="text-[11px] text-neutral-400">
-                              {heavyParcelCount > 1 && heavyPerParcelPackedWeightKg !== null
-                                ? `${heavyParcelCount} colis de ~${formatWeightKg(heavyPerParcelPackedWeightKg)} · tranche ${cartTierLabel} · payable en ligne`
-                                : 'Transporteur Boxtal · colis > 30 kg emballés · payable en ligne'}
-                            </span>
-                          </div>
-                          <span className="font-mono font-bold text-amber-400 tabular-nums shrink-0">
-                            {heavyShippingCost !== null ? formatEuro(heavyShippingCost) : 'Sur devis'}
-                          </span>
-                        </button>
+                      {hasCocolis && mondialRelayParcelCount > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryMode('relay_cocolis')}
+                            className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                              deliveryMode === 'relay_cocolis'
+                                ? 'bg-amber-400/10 border-amber-400 text-white'
+                                : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                            }`}
+                          >
+                            <div>
+                              <strong className="block text-white">
+                                Point Relais Mondial Relay ({mondialRelayParcelCount} colis) + Cocolis
+                              </strong>
+                              <span className="text-[11px] text-neutral-400">
+                                Colis ≤ 30 kg en Point Relais · Articles lourds (
+                                {cocolisWeightKg !== null ? formatWeightKg(cocolisWeightKg) : 'devis'}) via Cocolis sous 24 h
+                              </span>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span
+                                className={`font-mono font-bold tabular-nums block ${
+                                  qualifiesFreeRelay ? 'text-emerald-400' : 'text-amber-400'
+                                }`}
+                              >
+                                {relayShippingCost !== null
+                                  ? relayShippingCost === 0
+                                    ? 'OFFERT'
+                                    : formatEuro(relayShippingCost)
+                                  : '0 €'}
+                              </span>
+                              <span className="text-[10px] text-amber-300">+ devis 24 h</span>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setDeliveryMode('home_cocolis')}
+                            className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                              deliveryMode === 'home_cocolis'
+                                ? 'bg-amber-400/10 border-amber-400 text-white'
+                                : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
+                            }`}
+                          >
+                            <div>
+                              <strong className="block text-white">
+                                Domicile Mondial Relay ({mondialRelayParcelCount} colis) + Cocolis
+                              </strong>
+                              <span className="text-[11px] text-neutral-400">
+                                Colis ≤ 30 kg à domicile · Articles lourds (
+                                {cocolisWeightKg !== null ? formatWeightKg(cocolisWeightKg) : 'devis'}) via Cocolis sous 24 h
+                              </span>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="font-mono font-bold text-amber-400 tabular-nums block">
+                                {homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Sur devis'}
+                              </span>
+                              <span className="text-[10px] text-amber-300">+ devis 24 h</span>
+                            </div>
+                          </button>
+                        </>
                       )}
 
-                      {isCartPallet && (
+                      {hasCocolis && mondialRelayParcelCount === 0 && (
                         <button
                           type="button"
-                          onClick={() => setDeliveryMode('home')}
+                          onClick={() => setDeliveryMode('home_cocolis')}
                           className={`w-full p-3 rounded-xl border text-left text-xs transition-colors cursor-pointer flex items-center justify-between gap-3 ${
-                            deliveryMode === 'home'
+                            deliveryMode === 'home_cocolis'
                               ? 'bg-amber-400/10 border-amber-400 text-white'
                               : 'bg-neutral-900 border-neutral-800 text-neutral-400 hover:border-neutral-700'
                           }`}
                         >
                           <div>
                             <strong className="block text-white">
-                              Livraison sur palette, devis sous 24 h
+                              Livraison via Cocolis · Articles lourds (
+                              {cocolisWeightKg !== null ? formatWeightKg(cocolisWeightKg) : 'sur devis'})
                             </strong>
                             <span className="text-[11px] text-neutral-400">
-                              {PALLET_SHIPPING_NOTE}
+                              Articles payés en ligne · devis transport envoyé sous 24 h
                             </span>
                           </div>
                           <span className="font-mono font-bold text-amber-400 shrink-0">
-                            Devis sous 24 h
+                            Devis 24 h
                           </span>
                         </button>
                       )}
@@ -3915,7 +4026,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Boxtal Parcel Point Map Picker when relay delivery is selected and calculable */}
+                  {/* Boxtal Parcel Point Map Picker when relay delivery is selected */}
                   {isRelaySelectionRequired && (
                     <BoxtalRelayPicker
                       customerCity={orderForm.city}
@@ -3960,37 +4071,46 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       <span>
                         {deliveryMode === 'pickup'
                           ? 'Livraison (Main propre MEL)'
-                          : deliveryMode === 'heavy'
-                            ? heavyDeliveryLabel
-                            : deliveryMode === 'relay'
-                              ? 'Livraison (Mondial Relay)'
-                              : isCartPallet
-                                ? 'Livraison (Palette · devis sous 24 h)'
-                                : 'Livraison (Domicile)'}
+                          : deliveryMode === 'relay_cocolis'
+                            ? `Livraison (Mondial Relay · ${mondialRelayParcelCount} colis + Cocolis)`
+                            : deliveryMode === 'home_cocolis'
+                              ? mondialRelayParcelCount > 0
+                                ? `Livraison (Domicile MR · ${mondialRelayParcelCount} colis + Cocolis)`
+                                : 'Livraison via Cocolis'
+                              : deliveryMode === 'relay'
+                                ? `Livraison (Mondial Relay${mondialRelayParcelCount > 1 ? ` · ${mondialRelayParcelCount} colis` : ''})`
+                                : `Livraison (Domicile MR${mondialRelayParcelCount > 1 ? ` · ${mondialRelayParcelCount} colis` : ''})`}
                       </span>
                       <span
-                        className={`font-mono tabular-nums ${
-                          selectedShippingCost === 0 ? 'text-emerald-400 font-bold' : 'text-neutral-200'
+                        className={`font-mono tabular-nums text-right ${
+                          selectedShippingCost === 0 && !isCocolisConfirmationRequired
+                            ? 'text-emerald-400 font-bold'
+                            : 'text-neutral-200'
                         }`}
                       >
-                        {selectedShippingCost !== null
-                          ? selectedShippingCost === 0
-                            ? deliveryMode === 'relay'
-                              ? 'OFFERT (≥ 150 €*)'
-                              : '0 €'
-                            : formatEuro(selectedShippingCost)
-                          : isCartPallet
-                            ? 'Devis sous 24 h'
+                        {isCocolisConfirmationRequired && mondialRelayParcelCount === 0
+                          ? 'Devis Cocolis 24 h'
+                          : selectedShippingCost !== null
+                            ? selectedShippingCost === 0
+                              ? `${deliveryMode === 'relay' || deliveryMode === 'relay_cocolis' ? 'OFFERT (≥ 150 €*)' : '0 €'}${isCocolisConfirmationRequired ? ' + devis Cocolis' : ''}`
+                              : `${formatEuro(selectedShippingCost)}${isCocolisConfirmationRequired ? ' + devis Cocolis' : ''}`
                             : 'Sur devis'}
                       </span>
                     </div>
-                    <div className="pt-2 border-t border-neutral-800 flex items-center justify-between">
-                      <span className="text-xs font-bold text-white">Total estimé</span>
-                      <span className="font-display font-black text-2xl text-amber-400 tabular-nums">
-                        {selectedShippingCost !== null
-                          ? formatEuro(cartTotal)
-                          : `${formatEuro(cartSubtotal - christmasDiscount)} + port`}
-                      </span>
+                    <div className="pt-2 border-t border-neutral-800 flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">Total à payer maintenant</span>
+                      <div className="text-right">
+                        <span className="font-display font-black text-2xl text-amber-400 tabular-nums block">
+                          {selectedShippingCost !== null
+                            ? formatEuro(cartTotal)
+                            : `${formatEuro(cartSubtotal - christmasDiscount)} + port`}
+                        </span>
+                        {isCocolisConfirmationRequired && (
+                          <span className="text-[10px] text-amber-300 block">
+                            + Livraison Cocolis sur devis sous 24 h
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -4080,9 +4200,10 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         type="text"
                         required
                         placeholder={
-                          deliveryMode === 'relay'
+                          deliveryMode === 'relay' ||
+                          (deliveryMode === 'relay_cocolis' && mondialRelayParcelCount > 0)
                             ? 'Ville / Code postal ou Point Relais Mondial Relay *'
-                            : deliveryMode === 'home' || deliveryMode === 'heavy'
+                            : deliveryMode === 'home' || deliveryMode === 'home_cocolis'
                               ? 'Adresse complète / Code postal / Ville *'
                               : 'Ville / Code postal (Métropole Lilloise uniquement) *'
                         }
@@ -4114,22 +4235,33 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-1.5 pt-1">
-                            {isHeavyParcel ? (
-                              <button
-                                type="button"
-                                onClick={() => setDeliveryMode('heavy')}
-                                className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
-                              >
-                                Transporteur – {heavyParcelCount} colis ({formatEuro(heavyShippingCost ?? 0)})
-                              </button>
-                            ) : isCartPallet ? (
-                              <button
-                                type="button"
-                                onClick={() => setDeliveryMode('home')}
-                                className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
-                              >
-                                Livraison sur palette (Devis sous 24 h)
-                              </button>
+                            {hasCocolis ? (
+                              mondialRelayParcelCount > 0 ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeliveryMode('relay_cocolis')}
+                                    className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
+                                  >
+                                    Point Relais ({mondialRelayParcelCount} colis) + Cocolis
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeliveryMode('home_cocolis')}
+                                    className="px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white font-semibold text-[11px] cursor-pointer transition-colors"
+                                  >
+                                    Domicile MR ({homeShippingCost !== null ? formatEuro(homeShippingCost) : 'Devis'}) + Cocolis
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeliveryMode('home_cocolis')}
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-[11px] cursor-pointer transition-colors"
+                                >
+                                  Livraison via Cocolis (Devis sous 24 h)
+                                </button>
+                              )
                             ) : (
                               <>
                                 <button
@@ -4182,6 +4314,23 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                       </div>
                     )}
 
+                    {isCocolisConfirmationRequired && (
+                      <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-400/10 border border-amber-400/40 text-xs text-amber-100 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cocolisAccepted}
+                          onChange={(e) => {
+                            setCocolisAccepted(e.target.checked);
+                            if (orderError) setOrderError('');
+                          }}
+                          className="mt-0.5 accent-amber-400 cursor-pointer shrink-0"
+                        />
+                        <span className="leading-snug font-medium">
+                          J&apos;accepte que la livraison des articles lourds soit facturée séparément sur devis (Cocolis)
+                        </span>
+                      </label>
+                    )}
+
                     {canPayWithStripe ? (
                       <div className="space-y-2.5 pt-1">
                         <button
@@ -4191,6 +4340,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             isOrdering ||
                             isRedirectingToStripe ||
                             isRelayMissing ||
+                            isCocolisMissing ||
                             (deliveryMode === 'pickup' && isPickupImpossible)
                           }
                           className="w-full py-4 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-extrabold text-sm tracking-wide transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2 cursor-pointer"
@@ -4204,6 +4354,8 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             <span>Main propre impossible (hors MEL)</span>
                           ) : isRelayMissing ? (
                             <span>Choisir un Point Relais ci-dessus</span>
+                          ) : isCocolisMissing ? (
+                            <span>Accepter le devis Cocolis ci-dessus</span>
                           ) : (
                             <>
                               <CreditCard className="w-4 h-4 shrink-0" />
@@ -4223,6 +4375,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             isOrdering ||
                             isRedirectingToStripe ||
                             isRelayMissing ||
+                            isCocolisMissing ||
                             (deliveryMode === 'pickup' && isPickupImpossible)
                           }
                           className="w-full py-2.5 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-200 font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
@@ -4241,6 +4394,7 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                         disabled={
                           isOrdering ||
                           isRelayMissing ||
+                          isCocolisMissing ||
                           (deliveryMode === 'pickup' && isPickupImpossible)
                         }
                         className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-50 disabled:cursor-not-allowed text-neutral-950 font-bold text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer"
@@ -4251,9 +4405,11 @@ export const OutillageView: React.FC<OutillageViewProps> = ({
                             ? 'Main propre impossible (hors MEL)'
                             : isRelayMissing
                               ? 'Choisir un Point Relais ci-dessus'
-                              : isOrdering
-                                ? 'Envoi en cours...'
-                                : 'Envoyer ma commande'}
+                              : isCocolisMissing
+                                ? 'Accepter le devis Cocolis ci-dessus'
+                                : isOrdering
+                                  ? 'Envoi en cours...'
+                                  : 'Envoyer ma commande'}
                         </span>
                       </button>
                     )}

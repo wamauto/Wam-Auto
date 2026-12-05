@@ -616,47 +616,15 @@ app.post('/api/create-checkout-session', async (req, res) => {
   }
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const { items, deliveryMode, customer, gtaConsole, notes, relayPoint } = body;
+  const { items, deliveryMode, customer, gtaConsole, notes, relayPoint, cocolisAccepted } = body;
 
-  // Validate deliveryMode: 'pickup', 'relay', or 'heavy' (> 30 kg multi-colis) allowed for online payment
-  if (deliveryMode !== 'pickup' && deliveryMode !== 'relay' && deliveryMode !== 'heavy') {
+  // Validate deliveryMode: 'pickup', 'relay', 'relay_cocolis', or 'home_cocolis' allowed for online payment
+  const ALLOWED_DELIVERY_MODES = new Set(['pickup', 'relay', 'relay_cocolis', 'home_cocolis']);
+  if (!ALLOWED_DELIVERY_MODES.has(deliveryMode)) {
     return res.status(400).json({
       error:
-        'Le paiement en ligne par carte est disponible uniquement pour la remise en main propre (MEL), le Point Relais ou la livraison domicile transporteur (> 30 kg emballés).',
+        'Le paiement en ligne par carte est disponible pour la remise en main propre (MEL), le Point Relais Mondial Relay ou la livraison mixte Mondial Relay + Cocolis.',
     });
-  }
-
-  let relayPointSummary = '';
-  if (deliveryMode === 'relay') {
-    if (!relayPoint || typeof relayPoint !== 'object') {
-      return res.status(400).json({
-        error: 'Veuillez sélectionner votre Point Relais Mondial Relay avant de payer.',
-      });
-    }
-    const cleanedRelay = {};
-    for (const key of ['code', 'name', 'address', 'zipCode', 'city']) {
-      const val = relayPoint[key];
-      if (val !== undefined && typeof val !== 'string') {
-        return res.status(400).json({ error: 'Format du Point Relais invalide.' });
-      }
-      const trimmed = typeof val === 'string' ? val.trim() : '';
-      if (trimmed.length > 200) {
-        return res.status(400).json({
-          error: 'Les champs du Point Relais ne doivent pas dépasser 200 caractères.',
-        });
-      }
-      cleanedRelay[key] = trimmed;
-    }
-    if (!cleanedRelay.name && !cleanedRelay.address && !cleanedRelay.code) {
-      return res.status(400).json({
-        error: 'Veuillez sélectionner ou indiquer un Point Relais Mondial Relay.',
-      });
-    }
-    const cpCity = [cleanedRelay.zipCode, cleanedRelay.city].filter(Boolean).join(' ');
-    relayPointSummary = [cleanedRelay.code, cleanedRelay.name, cleanedRelay.address, cpCity]
-      .filter(Boolean)
-      .join(' – ')
-      .slice(0, 450);
   }
 
   // Validate items array
@@ -747,39 +715,89 @@ app.post('/api/create-checkout-session', async (req, res) => {
       : 0;
 
   const shipping = calculateCartShipping(resolvedCart, subtotal, FREE_RELAY_THRESHOLD_EUR);
-  let shippingCost = 0;
 
+  if (shipping.hasCocolis) {
+    if (deliveryMode === 'relay') {
+      return res.status(400).json({
+        error:
+          'Ce panier contient des articles lourds expédiés via Cocolis : choisissez une livraison incluant Cocolis ou le retrait sur place.',
+      });
+    }
+    if (deliveryMode === 'relay_cocolis' && shipping.mondialRelayParcelCount === 0) {
+      return res.status(400).json({
+        error:
+          'Aucun colis Mondial Relay dans ce panier : sélectionnez la livraison via Cocolis ou le retrait sur place.',
+      });
+    }
+    if (
+      (deliveryMode === 'relay_cocolis' || deliveryMode === 'home_cocolis') &&
+      cocolisAccepted !== true
+    ) {
+      return res.status(400).json({
+        error:
+          'Veuillez cocher la case confirmant que la livraison des articles lourds sera facturée séparément sur devis (Cocolis).',
+      });
+    }
+  } else if (deliveryMode === 'relay_cocolis' || deliveryMode === 'home_cocolis') {
+    return res.status(400).json({
+      error: 'Aucun article lourd Cocolis dans ce panier : utilisez le mode Point Relais ou main propre.',
+    });
+  }
+
+  const requiresRelayPoint =
+    (deliveryMode === 'relay' || deliveryMode === 'relay_cocolis') &&
+    shipping.mondialRelayParcelCount > 0;
+
+  let relayPointSummary = '';
+  if (requiresRelayPoint) {
+    if (!relayPoint || typeof relayPoint !== 'object') {
+      return res.status(400).json({
+        error: 'Veuillez sélectionner votre Point Relais Mondial Relay avant de payer.',
+      });
+    }
+    const cleanedRelay = {};
+    for (const key of ['code', 'name', 'address', 'zipCode', 'city']) {
+      const val = relayPoint[key];
+      if (val !== undefined && typeof val !== 'string') {
+        return res.status(400).json({ error: 'Format du Point Relais invalide.' });
+      }
+      const trimmed = typeof val === 'string' ? val.trim() : '';
+      if (trimmed.length > 200) {
+        return res.status(400).json({
+          error: 'Les champs du Point Relais ne doivent pas dépasser 200 caractères.',
+        });
+      }
+      cleanedRelay[key] = trimmed;
+    }
+    if (!cleanedRelay.name && !cleanedRelay.address && !cleanedRelay.code) {
+      return res.status(400).json({
+        error: 'Veuillez sélectionner ou indiquer un Point Relais Mondial Relay.',
+      });
+    }
+    const cpCity = [cleanedRelay.zipCode, cleanedRelay.city].filter(Boolean).join(' ');
+    relayPointSummary = [cleanedRelay.code, cleanedRelay.name, cleanedRelay.address, cpCity]
+      .filter(Boolean)
+      .join(' – ')
+      .slice(0, 450);
+  }
+
+  let shippingCost = 0;
   if (deliveryMode === 'relay') {
-    if (shipping.isHeavyParcel || shipping.isPallet || shipping.relayShippingCost === null) {
+    if (shipping.mondialRelayParcelCount === 0 || typeof shipping.relayShippingCost !== 'number') {
       return res.status(400).json({
         error:
           'Le Point Relais est disponible uniquement pour les colis jusqu’à 30 kg emballés.',
       });
     }
     shippingCost = shipping.relayShippingCost;
-  } else if (deliveryMode === 'heavy') {
-    if (
-      !shipping.isHeavyParcel ||
-      shipping.isPallet ||
-      typeof shipping.heavyShippingCost !== 'number' ||
-      shipping.heavyShippingCost <= 0 ||
-      shipping.heavyParcelCount < 1
-    ) {
-      return res.status(400).json({
-        error:
-          'La livraison à domicile par transporteur (Boxtal) est disponible uniquement pour un panier éligible > 30 kg emballés (hors article indivisible > 65 kg sur palette).',
-      });
-    }
-    shippingCost = shipping.heavyShippingCost;
+  } else if (deliveryMode === 'relay_cocolis') {
+    shippingCost = typeof shipping.relayShippingCost === 'number' ? shipping.relayShippingCost : 0;
+  } else if (deliveryMode === 'home_cocolis') {
+    shippingCost =
+      shipping.mondialRelayParcelCount > 0 && typeof shipping.homeShippingCost === 'number'
+        ? shipping.homeShippingCost
+        : 0;
   }
-
-  const formattedPackedWeight =
-    typeof shipping.totalPackedWeightKg === 'number'
-      ? `${shipping.totalPackedWeightKg.toLocaleString('fr-FR', {
-          minimumFractionDigits: Number.isInteger(shipping.totalPackedWeightKg) ? 0 : 1,
-          maximumFractionDigits: 2,
-        })} kg`
-      : '';
 
   const lineItems = resolvedCart.map((item) => ({
     price_data: {
@@ -805,25 +823,12 @@ app.post('/api/create-checkout-session', async (req, res) => {
     });
   }
 
-  if (deliveryMode === 'relay' && shippingCost > 0) {
+  if (deliveryMode !== 'pickup' && shippingCost > 0) {
     lineItems.push({
       price_data: {
         currency: 'eur',
         product_data: {
-          name: 'Livraison Point Relais (Mondial Relay)',
-        },
-        unit_amount: Math.round(shippingCost * 100),
-      },
-      quantity: 1,
-    });
-  }
-
-  if (deliveryMode === 'heavy' && shippingCost > 0) {
-    lineItems.push({
-      price_data: {
-        currency: 'eur',
-        product_data: {
-          name: `Livraison domicile transporteur – ${shipping.heavyParcelCount} colis (${formattedPackedWeight})`.slice(0, 250),
+          name: `Livraison Mondial Relay – ${shipping.mondialRelayParcelCount} colis`.slice(0, 250),
         },
         unit_amount: Math.round(shippingCost * 100),
       },
@@ -836,6 +841,8 @@ app.post('/api/create-checkout-session', async (req, res) => {
     .join(' | ');
 
   const sanitizedNotes = typeof notes === 'string' ? notes.trim().slice(0, 450) : '';
+  const isCocolisOrder = shipping.hasCocolis && deliveryMode !== 'pickup';
+  const collectShippingAddress = deliveryMode === 'home_cocolis' || isCocolisOrder;
 
   try {
     let discounts;
@@ -857,7 +864,7 @@ app.post('/api/create-checkout-session', async (req, res) => {
       locale: 'fr',
       line_items: lineItems,
       ...(discounts ? { discounts } : {}),
-      ...(deliveryMode === 'heavy'
+      ...(collectShippingAddress
         ? { shipping_address_collection: { allowed_countries: ['FR'] } }
         : {}),
       customer_email: email,
@@ -869,9 +876,17 @@ app.post('/api/create-checkout-session', async (req, res) => {
             ? String(shipping.totalPackedWeightKg)
             : '',
         parcelCount:
-          deliveryMode === 'heavy' && shipping.heavyParcelCount > 0
-            ? String(shipping.heavyParcelCount)
+          deliveryMode !== 'pickup' && shipping.mondialRelayParcelCount > 0
+            ? String(shipping.mondialRelayParcelCount)
             : '',
+        mondialRelayParcels:
+          deliveryMode !== 'pickup' ? String(shipping.mondialRelayParcelCount) : '0',
+        cocolis: isCocolisOrder ? 'true' : 'false',
+        cocolisWeightKg:
+          isCocolisOrder && typeof shipping.cocolisWeightKg === 'number'
+            ? String(shipping.cocolisWeightKg)
+            : '',
+        cocolisAccepted: isCocolisOrder ? 'oui' : 'non',
         relayPoint: relayPointSummary,
         gtaGift: gtaUnlocked ? 'oui' : 'non',
         gtaConsole: chosenConsole,
@@ -916,8 +931,15 @@ app.get('/api/checkout-session/:id', async (req, res) => {
       customer_email: session.customer_details?.email || session.customer_email || null,
       delivery_mode: session.metadata?.deliveryMode || null,
       parcel_count: session.metadata?.parcelCount ? Number(session.metadata.parcelCount) : null,
+      mondial_relay_parcels: session.metadata?.mondialRelayParcels
+        ? Number(session.metadata.mondialRelayParcels)
+        : null,
       packed_weight_kg: session.metadata?.packedWeightKg
         ? Number(session.metadata.packedWeightKg)
+        : null,
+      cocolis: session.metadata?.cocolis === 'true',
+      cocolis_weight_kg: session.metadata?.cocolisWeightKg
+        ? Number(session.metadata.cocolisWeightKg)
         : null,
       relay_point: session.metadata?.relayPoint || null,
       gta_gift:
