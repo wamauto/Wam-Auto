@@ -35,7 +35,7 @@ const OFFER = [
   {
     icon: Recycle,
     title: 'Pièces d’occasion',
-    text: 'Pièces contrôlées et garanties issues de véhicules démontés pour réparer à moindre coût.',
+    text: 'Pièces de réemploi issues de véhicules démontés, pour réparer à moindre coût.',
   },
   {
     icon: Cog,
@@ -60,7 +60,7 @@ const OFFER = [
   {
     icon: Boxes,
     title: 'Vente en gros',
-    text: 'Tarifs dégressifs et approvisionnement régulier pour garages, pros et flottes de véhicules.',
+    text: 'Garages, professionnels, revendeurs : commandes en volume sur devis.',
   },
   {
     icon: Wrench,
@@ -80,7 +80,7 @@ const FAQ = [
   },
   {
     q: 'Vendez-vous des pièces d’occasion ?',
-    a: 'Oui. Selon votre budget et la disponibilité, nous proposons du neuf (origine ou équivalent) ou de l’occasion contrôlée — notamment pour les moteurs, boîtes de vitesses, éléments de carrosserie et calculateurs.',
+    a: 'Oui. Selon votre budget et la disponibilité, nous proposons du neuf (origine ou équivalent) ou de l’occasion, notamment pour les moteurs, boîtes de vitesses, éléments de carrosserie et calculateurs.',
   },
   {
     q: 'Réparez-vous les calculateurs, blocs ABS et mécatroniques ?',
