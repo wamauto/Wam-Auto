@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { COMPANY_INFO } from '../data/servicesData';
 import { trackEvent } from '../utils/analytics';
 import { AlertCircle, Car, CheckCircle2, MessageSquare, Phone, Send, Wrench } from 'lucide-react';
@@ -16,7 +16,7 @@ const EMPTY_FORM = {
 };
 
 // Formate une plaque SIV (AB123CD -> AB-123-CD) ; laisse les autres formats tels quels.
-const formatPlate = (raw: string) => {
+export const formatPlate = (raw: string) => {
   const clean = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(clean)) {
     return `${clean.slice(0, 2)}-${clean.slice(2, 5)}-${clean.slice(5)}`;
@@ -24,12 +24,23 @@ const formatPlate = (raw: string) => {
   return raw.toUpperCase();
 };
 
-export const PartRequestSection: React.FC = () => {
+interface PartRequestSectionProps {
+  prefillPlate?: string | null;
+}
+
+export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillPlate }) => {
   const [form, setForm] = useState(EMPTY_FORM);
   const [withFitting, setWithFitting] = useState<'piece' | 'pose'>('piece');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (prefillPlate) {
+      setSubmitted(false);
+      setForm((prev) => ({ ...prev, plate: formatPlate(prefillPlate) }));
+    }
+  }, [prefillPlate]);
 
   const inputClass =
     'bg-neutral-900 border border-neutral-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-amber-400';

@@ -38,6 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'services', label: 'Diagnostics' },
     { id: 'entretien', label: 'Mécanique à domicile' },
     { id: 'outillage', label: 'Outillage', badge: 'Nouveau' },
+    { id: 'pieces', label: 'Pièces auto', badge: 'Nouveau' },
     { id: 'about', label: 'À propos' },
     { id: 'contact', label: 'Contact' },
   ];
@@ -75,7 +76,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Zone 2: Navigation Links */}
         <nav
           aria-label="Navigation principale"
-          className="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-medium tracking-normal text-neutral-300"
+          className="hidden lg:flex items-center gap-2 xl:gap-3 text-sm font-medium tracking-normal text-neutral-300"
         >
           {navLinks.map((link) => (
             <a

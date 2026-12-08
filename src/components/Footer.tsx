@@ -87,6 +87,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </li>
               <li>
                 <a
+                  href={pageToPath('pieces')}
+                  onClick={(e) => handleLinkClick(e, 'pieces')}
+                  className="hover:text-amber-400 transition-colors text-left cursor-pointer inline-block"
+                >
+                  Pièces auto par plaque
+                </a>
+              </li>
+              <li>
+                <a
                   href={pageToPath('about')}
                   onClick={(e) => handleLinkClick(e, 'about')}
                   className="hover:text-amber-400 transition-colors text-left cursor-pointer inline-block"

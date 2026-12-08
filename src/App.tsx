@@ -13,6 +13,7 @@ import { ServicesView } from './views/ServicesView';
 import { EntretienView } from './views/EntretienView';
 import { OutillageView, OutillageSortOption } from './views/OutillageView';
 import { ContactView } from './views/ContactView';
+import { PiecesView } from './views/PiecesView';
 import { RgpdView } from './views/RgpdView';
 import { CguView } from './views/CguView';
 import { CgvView } from './views/CgvView';
@@ -273,6 +274,10 @@ export default function App() {
             selectedProductSlug={selectedProductSlug}
             onSelectProductSlug={handleSelectProductSlug}
           />
+        )}
+
+        {currentPage === 'pieces' && (
+          <PiecesView onNavigate={navigateTo} />
         )}
 
         {isCityPage(currentPage) && (

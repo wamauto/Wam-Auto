@@ -32,6 +32,7 @@ const STATIC_PAGE_PATHS: Record<Exclude<PageView, '404'>, string> = {
   entretien: '/mecanique-a-domicile',
   services: '/diagnostic-auto-domicile',
   outillage: '/outillage',
+  pieces: '/pieces-auto',
   about: '/a-propos',
   contact: '/contact',
   cgu: '/mentions-legales',
@@ -62,6 +63,8 @@ const PATH_TO_PAGE: Record<string, PageView> = {
   '/diagnostic-auto-domicile': 'services',
   '/services': 'services',
   '/outillage': 'outillage',
+  '/pieces-auto': 'pieces',
+  '/pieces': 'pieces',
   '/a-propos': 'about',
   '/contact': 'contact',
   '/mentions-legales': 'cgu',
@@ -199,6 +202,10 @@ export function updateSeoHead(page: PageView, product?: ToolProduct | null) {
       "Vente d'outillage pro – Servantes, clés à chocs, chargeurs, compresseurs | WAM Auto Nord";
     description =
       "Boutique d'outillage professionnel WAM Auto dans le Nord : servantes d'atelier, clés à chocs, boosters, chargeurs, compresseurs, éclairage et coffrets Drakkar, Clas, Sodise, Schumacher.";
+  } else if (page === 'pieces') {
+    title = 'Pièces auto par plaque d’immatriculation – Devis gratuit | WAM Auto Nord';
+    description =
+      'Trouvez la bonne pièce auto avec votre plaque : WAM Auto identifie votre véhicule, vérifie la compatibilité et vous envoie un devis gratuit. Pièce seule ou posée à domicile sur la métropole lilloise.';
   } else if (page === 'entretien') {
     title =
       'Mécanicien à domicile Lille, Roubaix, Tourcoing – Entretien & réparation | WAM Auto';
@@ -350,6 +357,7 @@ export const ALL_STATIC_SITEMAP_PATHS: string[] = [
   '/mecanique-a-domicile',
   '/diagnostic-auto-domicile',
   '/outillage',
+  '/pieces-auto',
   '/a-propos',
   '/contact',
   '/mentions-legales',

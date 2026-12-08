@@ -143,6 +143,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
                   <button
                     onClick={() => {
+                      onNavigate('pieces');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="flex items-center gap-2 px-4 py-3.5 rounded-xl bg-white hover:bg-neutral-100 text-neutral-950 font-bold text-sm transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    <Search className="w-4 h-4 text-neutral-950" />
+                    <span>Trouver une pièce</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
                       onNavigate('entretien');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}

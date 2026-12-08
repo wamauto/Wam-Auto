@@ -12,6 +12,7 @@ export type PageView =
   | 'services'
   | 'entretien'
   | 'outillage'
+  | 'pieces'
   | 'contact'
   | 'cgu'
   | 'cgv'
