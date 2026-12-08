@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { FestiveCornerOrnament, FestiveGarlandBar } from '../components/FestiveDecor';
 import { GtaPromoBanner } from '../components/GtaPromoBanner';
+import { PartRequestSection } from '../components/PartRequestSection';
 
 import heroAutomotiveDiagImg from '../assets/images/hero_automotive_diag_1790425202994.jpg';
 import valiseDiagnosticToolImg from '../assets/images/valise_diagnostic_tool_1790432794389.jpg';
@@ -643,6 +644,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </button>
           </div>
         </div>
+      </section>
+
+      {/* 3B-bis. DEMANDE DE PIÈCE PAR PLAQUE */}
+      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+        <PartRequestSection />
       </section>
 
       {/* ========================================================= */}
