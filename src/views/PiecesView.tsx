@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { PageView } from '../types';
 import { COMPANY_INFO } from '../data/servicesData';
 import { PartRequestSection, formatPlate } from '../components/PartRequestSection';
-import { ArrowRight, Car, CheckCircle2, ClipboardCheck, Clock, MessageSquare, Phone, Search, Wrench } from 'lucide-react';
+import { ArrowRight, Bike, Boxes, Car, CheckCircle2, ClipboardCheck, Clock, Cog, Cpu, MessageSquare, Phone, Recycle, Search, Settings, Wrench } from 'lucide-react';
 
 interface PiecesViewProps {
   onNavigate: (page: PageView) => void;
@@ -12,7 +12,7 @@ const STEPS = [
   {
     icon: Car,
     title: '1. Votre plaque + la pièce',
-    text: 'Indiquez votre immatriculation et la pièce recherchée. Pas besoin de connaître la référence.',
+    text: 'Indiquez votre immatriculation et la pièce ou la réparation voulue. Pas besoin de connaître la référence.',
   },
   {
     icon: ClipboardCheck,
@@ -26,6 +26,49 @@ const STEPS = [
   },
 ];
 
+const OFFER = [
+  {
+    icon: Settings,
+    title: 'Mécanique & entretien',
+    text: 'Freinage, distribution, embrayage, filtration, allumage, suspension… en neuf d’origine ou équivalent.',
+  },
+  {
+    icon: Recycle,
+    title: 'Pièces d’occasion',
+    text: 'Pièces contrôlées et garanties issues de véhicules démontés pour réparer à moindre coût.',
+  },
+  {
+    icon: Cog,
+    title: 'Moteurs & boîtes de vitesses',
+    text: 'Moteurs complets ou nus, boîtes manuelles et automatiques, turbos et ponts.',
+  },
+  {
+    icon: Car,
+    title: 'Carrosserie',
+    text: 'Pare-chocs, ailes, capots, phares, optiques, rétroviseurs, vitrages et éléments extérieurs.',
+  },
+  {
+    icon: Bike,
+    title: 'Pièces moto & scooter',
+    text: 'Entretien, consommables, kit chaîne, freinage, carénages et pièces moteur deux-roues.',
+  },
+  {
+    icon: Cpu,
+    title: 'Réparation électronique',
+    text: 'Réparation de blocs ABS, mécatroniques de boîtes auto, calculateurs et clonage.',
+  },
+  {
+    icon: Boxes,
+    title: 'Vente en gros',
+    text: 'Tarifs dégressifs et approvisionnement régulier pour garages, pros et flottes de véhicules.',
+  },
+  {
+    icon: Wrench,
+    title: 'Pose à domicile',
+    text: 'Sur la métropole lilloise, le technicien WAM Auto peut aussi installer la pièce chez vous.',
+  },
+];
+
 const FAQ = [
   {
     q: 'Je ne connais pas la référence de la pièce, est-ce un problème ?',
@@ -33,7 +76,15 @@ const FAQ = [
   },
   {
     q: 'Quelles pièces pouvez-vous fournir ?',
-    a: 'Pièces mécaniques et d’entretien toutes marques : freinage, filtration, distribution, embrayage, allumage, refroidissement, joints, démarrage, éclairage… en qualité d’origine ou équivalente.',
+    a: 'Pièces mécaniques et d’entretien auto et moto (freinage, filtration, distribution, embrayage…), carrosserie, moteurs, boîtes de vitesses et pièces électroniques, en neuf ou d’occasion, au détail comme en gros.',
+  },
+  {
+    q: 'Vendez-vous des pièces d’occasion ?',
+    a: 'Oui. Selon votre budget et la disponibilité, nous proposons du neuf (origine ou équivalent) ou de l’occasion contrôlée — notamment pour les moteurs, boîtes de vitesses, éléments de carrosserie et calculateurs.',
+  },
+  {
+    q: 'Réparez-vous les calculateurs, blocs ABS et mécatroniques ?',
+    a: 'Oui : remise en état de blocs ABS, modules mécatroniques, calculateurs moteur et clonage sur véhicule compatible. Indiquez le défaut ou la référence dans le formulaire pour obtenir un devis.',
   },
   {
     q: 'Le devis est-il payant ?',
@@ -68,13 +119,13 @@ export const PiecesView: React.FC<PiecesViewProps> = ({ onNavigate }) => {
             <div className="lg:col-span-7 space-y-5">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-400/10 border border-amber-400/30 text-xs font-semibold text-amber-300">
                 <Search className="w-3.5 h-3.5" />
-                <span>Pièces auto toutes marques · Devis gratuit</span>
+                <span>Pièces auto &amp; moto · Neuf &amp; occasion · Réparation électronique</span>
               </div>
               <h1 className="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight leading-tight text-balance">
-                La bonne pièce pour votre voiture, <span className="text-amber-400">trouvée avec votre plaque</span>
+                Toutes vos pièces <span className="text-amber-400">auto &amp; moto</span>, neuves, d’occasion ou réparées
               </h1>
               <p className="text-sm sm:text-base text-neutral-300 leading-relaxed max-w-xl">
-                Tapez votre immatriculation, dites-nous ce qu’il vous faut : WAM Auto vérifie la compatibilité, trouve la référence exacte et vous envoie un devis. Pièce seule ou posée à domicile.
+                Mécanique, carrosserie, moteurs, boîtes, pièces deux-roues, vente en gros ou réparation de blocs ABS, mécatroniques et clonage de calculateurs. Indiquez votre plaque pour un devis gratuit.
               </p>
 
               <form onSubmit={goToForm} className="flex flex-col sm:flex-row gap-3 max-w-xl pt-1">
@@ -144,6 +195,34 @@ export const PiecesView: React.FC<PiecesViewProps> = ({ onNavigate }) => {
         </div>
       </section>
 
+      {/* CE QUE NOUS PROPOSONS */}
+      <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
+        <div className="text-center space-y-2">
+          <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight">
+            Ce que nous proposons
+          </h2>
+          <p className="text-xs sm:text-sm text-neutral-400 max-w-2xl mx-auto">
+            Au détail pour les particuliers ou en gros pour les professionnels, en neuf ou en occasion.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {OFFER.map((item) => (
+            <button
+              key={item.title}
+              type="button"
+              onClick={() => goToForm()}
+              className="text-left rounded-2xl border border-neutral-800 hover:border-amber-400/50 bg-neutral-900/60 p-5 space-y-2.5 transition-colors cursor-pointer"
+            >
+              <div className="w-10 h-10 rounded-xl bg-amber-400/10 border border-amber-400/30 flex items-center justify-center">
+                <item.icon className="w-5 h-5 text-amber-400" />
+              </div>
+              <h3 className="font-bold text-sm text-white">{item.title}</h3>
+              <p className="text-xs text-neutral-400 leading-relaxed">{item.text}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* COMMENT ÇA MARCHE */}
       <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-6">
         <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight text-center">
@@ -190,7 +269,7 @@ export const PiecesView: React.FC<PiecesViewProps> = ({ onNavigate }) => {
         <div className="rounded-3xl bg-amber-400 p-8 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-1 text-center md:text-left">
             <p className="font-display font-extrabold text-2xl text-neutral-950">Besoin d’une pièce ?</p>
-            <p className="text-sm text-neutral-900">Votre plaque suffit. Devis gratuit, réponse rapide.</p>
+            <p className="text-sm text-neutral-900">Pièce neuve ou d’occasion, carrosserie, moteur, réparation électronique : devis gratuit.</p>
           </div>
           <div className="flex flex-wrap justify-center gap-3">
             <button
@@ -199,7 +278,7 @@ export const PiecesView: React.FC<PiecesViewProps> = ({ onNavigate }) => {
               className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-sm transition-colors cursor-pointer"
             >
               <Search className="w-4 h-4 text-amber-400" />
-              <span>Demander mon devis pièce</span>
+              <span>Demander mon devis gratuit</span>
             </button>
             <button
               type="button"

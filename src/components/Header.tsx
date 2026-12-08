@@ -38,7 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'services', label: 'Diagnostics' },
     { id: 'entretien', label: 'Mécanique à domicile' },
     { id: 'outillage', label: 'Outillage', badge: 'Nouveau' },
-    { id: 'pieces', label: 'Pièces auto', badge: 'Nouveau' },
+    { id: 'pieces', label: 'Pièces', badge: 'Nouveau' },
     { id: 'about', label: 'À propos' },
     { id: 'contact', label: 'Contact' },
   ];

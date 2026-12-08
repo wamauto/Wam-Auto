@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { COMPANY_INFO } from '../data/servicesData';
 import { trackEvent } from '../utils/analytics';
-import { AlertCircle, Car, CheckCircle2, MessageSquare, Phone, Send, Wrench } from 'lucide-react';
+import { AlertCircle, Car, CheckCircle2, Cpu, MessageSquare, Phone, Send, Wrench } from 'lucide-react';
+
+const VEHICLE_TYPES = ['Voiture', 'Moto / scooter', 'Utilitaire / camping-car'];
+const CONDITIONS = ['Neuf ou occasion, peu importe', 'Neuf', 'Occasion'];
 
 const EMPTY_FORM = {
+  vehicleType: VEHICLE_TYPES[0],
   plate: '',
   vin: '',
   vehicle: '',
   partWanted: '',
+  condition: CONDITIONS[0],
   fullName: '',
   phone: '',
   email: '',
@@ -30,7 +35,7 @@ interface PartRequestSectionProps {
 
 export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillPlate }) => {
   const [form, setForm] = useState(EMPTY_FORM);
-  const [withFitting, setWithFitting] = useState<'piece' | 'pose'>('piece');
+  const [withFitting, setWithFitting] = useState<'piece' | 'pose' | 'reparation'>('piece');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState('');
@@ -55,7 +60,7 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
       return;
     }
     if (!form.partWanted.trim()) {
-      setFormError('Merci d’indiquer la ou les pièces recherchées.');
+      setFormError('Merci d’indiquer la pièce recherchée ou la réparation souhaitée.');
       return;
     }
     if (!form.fullName.trim() || form.fullName.trim().length < 2) {
@@ -76,15 +81,24 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
     trackEvent('booking_submitted', { type: 'part_request', withFitting });
 
     const fittingLabel =
-      withFitting === 'pose' ? 'Pièce + pose à domicile' : 'Pièce seule (sans pose)';
+      withFitting === 'pose'
+        ? 'Pièce + pose à domicile'
+        : withFitting === 'reparation'
+          ? 'Réparation électronique (ABS, mécatronique, clonage…)'
+          : 'Pièce seule (sans pose)';
 
     try {
       const formPayload = new FormData();
       formPayload.append('type', 'DEMANDE DE PIECE AUTO WAM AUTO');
+      formPayload.append('vehicleType', form.vehicleType);
       formPayload.append('plate', formatPlate(form.plate.trim()));
       formPayload.append('vin', form.vin.trim() || 'Non précisé');
       formPayload.append('vehicle', form.vehicle.trim() || 'Non précisé');
       formPayload.append('partWanted', form.partWanted.trim());
+      formPayload.append(
+        'condition',
+        withFitting === 'reparation' ? 'Non applicable (réparation)' : form.condition
+      );
       formPayload.append('fitting', fittingLabel);
       formPayload.append('name', form.fullName.trim());
       formPayload.append('phone', form.phone.trim());
@@ -92,11 +106,13 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
       formPayload.append('cityPostalCode', form.cityPostalCode.trim() || 'Non précisé');
       formPayload.append(
         'message',
-        `DEMANDE DE PIÈCE AUTO\n` +
+        `DEMANDE DE PIÈCE / RÉPARATION\n` +
+          `Type de véhicule : ${form.vehicleType}\n` +
           `Plaque : ${formatPlate(form.plate.trim())}\n` +
           `VIN : ${form.vin.trim() || 'Non précisé'}\n` +
           `Véhicule (selon le client) : ${form.vehicle.trim() || 'Non précisé'}\n` +
-          `Pièce(s) recherchée(s) : ${form.partWanted.trim()}\n` +
+          `Demande : ${form.partWanted.trim()}\n` +
+          (withFitting === 'reparation' ? '' : `État souhaité : ${form.condition}\n`) +
           `Prestation : ${fittingLabel}\n` +
           `Ville / CP : ${form.cityPostalCode.trim() || 'Non précisé'}\n\n` +
           `Précisions client :\n${form.notes.trim() || 'Aucune précision supplémentaire'}`
@@ -126,30 +142,30 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-400">
               <Car className="w-4 h-4 shrink-0" />
-              <span>Pièces auto sur devis</span>
+              <span>Pièces auto &amp; moto sur devis</span>
               <span aria-hidden="true" className="text-neutral-600">·</span>
-              <span className="text-neutral-300">Toutes marques</span>
+              <span className="text-neutral-300">Neuf &amp; occasion</span>
             </div>
             <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white tracking-tight text-balance">
               Demande de pièce par plaque d’immatriculation
             </h2>
             <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
-              Indiquez votre plaque et la pièce dont vous avez besoin : WAM Auto identifie précisément votre véhicule, trouve la bonne référence chez ses fournisseurs et vous envoie un devis avec le prix et le délai.
+              Indiquez votre plaque et votre besoin (pièce neuve ou d’occasion, carrosserie, moteur, boîte, réparation électronique) : WAM Auto identifie votre véhicule et vous envoie un devis gratuit avec prix et délai.
             </p>
           </div>
 
           <ul className="space-y-2.5 text-xs text-neutral-300 pt-1">
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Identification exacte du véhicule (moteur, version) avant commande.</span>
+              <span>Auto, moto, scooter, utilitaire : identification exacte avant commande.</span>
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Pièces d’origine ou de qualité équivalente, disponibles sous 24 à 48 h en général.</span>
+              <span>Neuf ou occasion : mécanique, carrosserie, moteurs, boîtes, détail ou gros.</span>
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>Pièce seule ou pièce posée à domicile sur la métropole lilloise.</span>
+              <span>Réparation ABS, mécatronique et clonage de calculateurs ; pose à domicile sur la MEL.</span>
             </li>
           </ul>
 
@@ -182,7 +198,7 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
               <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-7 h-7" />
               </div>
-              <h3 className="font-display font-extrabold text-xl text-white">Demande de pièce envoyée !</h3>
+              <h3 className="font-display font-extrabold text-xl text-white">Demande envoyée !</h3>
               <p className="text-xs sm:text-sm text-neutral-300 max-w-md mx-auto leading-relaxed">
                 Merci <strong className="text-white">{form.fullName}</strong>. WAM Auto identifie votre véhicule{' '}
                 <span className="font-mono text-amber-400">{formatPlate(form.plate)}</span> et vous envoie un devis pour{' '}
@@ -211,6 +227,27 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
                   <span>{formError}</span>
                 </div>
               )}
+
+              {/* Type de véhicule */}
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold text-neutral-300 block">Type de véhicule</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {VEHICLE_TYPES.map((vt) => (
+                    <button
+                      key={vt}
+                      type="button"
+                      onClick={() => setForm({ ...form, vehicleType: vt })}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        form.vehicleType === vt
+                          ? 'bg-amber-400 border-amber-400 text-neutral-950 font-bold'
+                          : 'bg-neutral-900 border-neutral-800 text-neutral-300 hover:text-white'
+                      }`}
+                    >
+                      {vt}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {/* Plaque */}
               <div className="space-y-1.5">
@@ -252,7 +289,7 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
               <input
                 type="text"
                 required
-                placeholder="Pièce(s) recherchée(s) * (ex. plaquettes avant, kit distribution…)"
+                placeholder="Pièce ou réparation * (ex. kit distribution, moteur, boîte, pare-choc, bloc ABS…)"
                 value={form.partWanted}
                 onChange={(e) => setForm({ ...form, partWanted: e.target.value })}
                 className={`w-full ${inputClass}`}
@@ -264,7 +301,7 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
                   <Wrench className="w-3.5 h-3.5 text-amber-400" />
                   Vous souhaitez :
                 </span>
-                <div className="inline-flex p-1 rounded-xl bg-neutral-900 border border-neutral-800 gap-1">
+                <div className="flex flex-wrap p-1 rounded-xl bg-neutral-900 border border-neutral-800 gap-1">
                   <button
                     type="button"
                     onClick={() => setWithFitting('piece')}
@@ -283,8 +320,39 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
                   >
                     Pièce + pose à domicile
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setWithFitting('reparation')}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      withFitting === 'reparation' ? 'bg-amber-400 text-neutral-950 font-bold' : 'text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    <Cpu className="w-3.5 h-3.5" />
+                    Réparation électronique
+                  </button>
                 </div>
               </div>
+
+              {/* État de la pièce */}
+              {withFitting !== 'reparation' && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label htmlFor="part-condition" className="text-xs font-bold text-neutral-300">
+                    État souhaité :
+                  </label>
+                  <select
+                    id="part-condition"
+                    value={form.condition}
+                    onChange={(e) => setForm({ ...form, condition: e.target.value })}
+                    className={inputClass}
+                  >
+                    {CONDITIONS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Coordonnées */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -340,7 +408,7 @@ export const PartRequestSection: React.FC<PartRequestSectionProps> = ({ prefillP
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-neutral-950 font-bold text-sm cursor-pointer transition-colors"
               >
                 <Send className="w-4 h-4" />
-                {isSubmitting ? 'Envoi en cours…' : 'Recevoir mon devis pièce'}
+                {isSubmitting ? 'Envoi en cours…' : 'Recevoir mon devis gratuit'}
               </button>
             </form>
           )}

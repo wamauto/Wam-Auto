@@ -203,9 +203,9 @@ export function updateSeoHead(page: PageView, product?: ToolProduct | null) {
     description =
       "Boutique d'outillage professionnel WAM Auto dans le Nord : servantes d'atelier, clés à chocs, boosters, chargeurs, compresseurs, éclairage et coffrets Drakkar, Clas, Sodise, Schumacher.";
   } else if (page === 'pieces') {
-    title = 'Pièces auto par plaque d’immatriculation – Devis gratuit | WAM Auto Nord';
+    title = 'Pièces auto & moto par plaque, neuf et occasion – Devis gratuit | WAM Auto Nord';
     description =
-      'Trouvez la bonne pièce auto avec votre plaque : WAM Auto identifie votre véhicule, vérifie la compatibilité et vous envoie un devis gratuit. Pièce seule ou posée à domicile sur la métropole lilloise.';
+      'Pièces auto et moto neuves ou d’occasion, carrosserie, moteurs, boîtes de vitesses, réparation ABS et mécatronique, clonage de calculateurs. Devis gratuit avec votre plaque, au détail ou en gros.';
   } else if (page === 'entretien') {
     title =
       'Mécanicien à domicile Lille, Roubaix, Tourcoing – Entretien & réparation | WAM Auto';
